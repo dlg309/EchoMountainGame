@@ -11,6 +11,10 @@ namespace EchoMountain.EditorTools
 {
     internal static class SunsetBasinScenery
     {
+        private const int FirSides = 7;
+        private const int FirLayers = 4;
+        internal const int FirVertexCount = FirSides * (6 + FirLayers * 12);
+
         internal static FreeRoamMap.Rail[] Build(Transform root, Terrain terrain)
         {
             var random = new Random(629);
@@ -169,7 +173,7 @@ namespace EchoMountain.EditorTools
 
         private static void AddFir(Facets batch, Vector3 point, float height, Random random)
         {
-            const int sides = 7;
+            const int sides = FirSides;
             float turn = Range(random, 0f, 6.28f);
             for (int i = 0; i < sides; i++)
             {
@@ -177,7 +181,7 @@ namespace EchoMountain.EditorTools
                 Vector3 b = point + Ring(i + 1, sides, turn, height * 0.045f, 0f);
                 batch.Quad(0, a, a + Vector3.up * height * 0.34f, b + Vector3.up * height * 0.34f, b);
             }
-            for (int layer = 0; layer < 4; layer++)
+            for (int layer = 0; layer < FirLayers; layer++)
             {
                 float bottom = height * (0.20f + layer * 0.17f);
                 float radius = height * (0.23f - layer * 0.043f);

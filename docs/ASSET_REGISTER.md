@@ -1,5 +1,7 @@
 ﻿# Asset register
 
+- 2026-12-03. High Traverse uses `PineTree_Snow_1.fbx` and `Rock_Snow_1.fbx` from Quaternius's **150+ LowPoly Nature Models** pack, distributed under CC0 1.0. The original FBXs are under `Assets/ThirdParty/Quaternius/Nature`. The scene uses one fitted pine and three decorative instances of the rock with remapped Sunset Basin URP materials. The original tree's capsule supplies collision. **Echo Mountain → Apply High Traverse scenery** reproduces the placement on the original grove. [Publisher and license](https://quaternius.itch.io/150-lowpoly-nature-models)
+
 - 2026-11-23. Sunset Basin uses original Unity terrain, snow layers, fir meshes, distant peaks, riding features, a twin-tip deck, and a sunset shader. Editable sources are in Assets/EchoMountain/Editor/SunsetBasin*.cs and Assets/EchoMountain/Runtime/SunsetBasinSky.shader. The supplied images and local Starter Kit informed shapes, palette, feature spacing, and framing. The mode uses Echo Mountain's own pose and sound scripts.
 
 No game assets have been added or inspected. The original brief in the repository and its exact copy `docs/BUILD_BRIEF.md` are user-provided project documentation. Record creator, source, license, modifications, editable source and placeholder status for each future asset.
