@@ -277,14 +277,7 @@ namespace EchoMountain.Riding
 
         public void ShowStart()
         {
-            if (IsFreeRoam)
-            {
-                string scene = FreeRoamMap.ReturnScene;
-                if (string.IsNullOrEmpty(scene) || !Application.CanStreamedLevelBeLoaded(scene))
-                    scene = FreeRoamMap.MainMenuPath;
-                if (Application.CanStreamedLevelBeLoaded(scene)) LoadScene(scene);
-                return;
-            }
+            if (IsFreeRoam) return;
             bool abandonedRide = Phase == MountainPhase.Riding;
             if (Phase == MountainPhase.Replay) EndReplay();
             if (abandonedRide)
@@ -303,7 +296,6 @@ namespace EchoMountain.Riding
         {
             if (Phase != MountainPhase.Ready || IsFreeRoam || changingScene ||
                 !Application.CanStreamedLevelBeLoaded(FreeRoamMap.ScenePath)) return;
-            FreeRoamMap.ReturnScene = gameObject.scene.path;
             LoadScene(FreeRoamMap.ScenePath);
         }
 

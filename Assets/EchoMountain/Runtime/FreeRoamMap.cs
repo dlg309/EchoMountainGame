@@ -7,7 +7,6 @@ namespace EchoMountain.Riding
     {
         public const string ScenePath = "Assets/EchoMountain/Scenes/SunsetBasin.unity";
         public const string MainMenuPath = "Assets/EchoMountain/Scenes/GlacierPassPolished.unity";
-        internal static string ReturnScene { get; set; }
 
         [Serializable]
         public struct Rail

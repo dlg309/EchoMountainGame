@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using EchoMountain.Riding;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -60,7 +61,8 @@ namespace EchoMountain.Tests
         public IEnumerator MenuSelectionsAppearOnEveryModeAndSurviveSceneLoad()
         {
             string path = Path.Combine(directory, RiderCustomizationStore.FileName);
-            yield return SceneManager.LoadSceneAsync(FreeRoamMap.MainMenuPath);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(FreeRoamMap.MainMenuPath,
+                new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             var course = UnityEngine.Object.FindFirstObjectByType<MountainRun>();
             var store = new RiderCustomizationStore(path);
@@ -85,10 +87,8 @@ namespace EchoMountain.Tests
             AssertLook(course, store.Look);
             course.ShowStart();
 
-            course.StartFreeRoam();
-            float deadline = Time.realtimeSinceStartup + 10f;
-            while (SceneManager.GetActiveScene().path != FreeRoamMap.ScenePath && Time.realtimeSinceStartup < deadline)
-                yield return null;
+            yield return SceneManager.LoadSceneAsync(FreeRoamMap.ScenePath);
+            yield return null;
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(FreeRoamMap.ScenePath));
             var roam = UnityEngine.Object.FindFirstObjectByType<MountainRun>();
             roam.UseCustomization(new RiderCustomizationStore(path));

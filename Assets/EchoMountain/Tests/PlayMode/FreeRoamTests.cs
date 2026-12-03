@@ -17,14 +17,14 @@ namespace EchoMountain.Tests
         private Scene basin;
         private static readonly int[] NarrowRails = { 1, 2 };
         private static readonly float[] CarveSpeeds = { 6f, 16f };
-        private bool testedMenu;
+        private bool loadedStartup;
 
         [UnityTearDown]
         public IEnumerator UnloadBasin()
         {
-            if (testedMenu)
+            if (loadedStartup)
             {
-                testedMenu = false;
+                loadedStartup = false;
                 Scene active = SceneManager.GetActiveScene();
                 SceneManager.SetActiveScene(SceneManager.CreateScene("Free Roam test cleanup"));
                 yield return SceneManager.UnloadSceneAsync(active);
@@ -33,11 +33,16 @@ namespace EchoMountain.Tests
         }
 
         [UnityTest]
-        public IEnumerator MainMenuOpensBasinAndReturnsToRouteSelection()
+        public IEnumerator PlayerStartsInBasinWithSharedRidePresentation()
         {
-            testedMenu = true;
-            Assert.That(Application.CanStreamedLevelBeLoaded(FreeRoamMap.ScenePath));
-            yield return SceneManager.LoadSceneAsync(FreeRoamMap.MainMenuPath);
+            var buildScenes = EditorBuildSettings.scenes;
+            Assert.That(buildScenes, Has.Length.EqualTo(1));
+            Assert.That(buildScenes[0].enabled);
+            Assert.That(buildScenes[0].path, Is.EqualTo(FreeRoamMap.ScenePath));
+            Assert.That(Application.CanStreamedLevelBeLoaded(FreeRoamMap.MainMenuPath), Is.False);
+            loadedStartup = true;
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(FreeRoamMap.MainMenuPath,
+                new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             var course = Object.FindFirstObjectByType<MountainRun>();
             Assert.That(course.Phase, Is.EqualTo(MountainPhase.Ready));
@@ -62,25 +67,63 @@ namespace EchoMountain.Tests
             AssertRidePresentation(course, deck, finish, jacket);
             course.ShowStart();
 
-            course.StartFreeRoam();
-            yield return WaitForScene(FreeRoamMap.ScenePath);
+            yield return SceneManager.LoadSceneAsync(FreeRoamMap.ScenePath);
+            yield return null;
             basin = SceneManager.GetSceneByPath(FreeRoamMap.ScenePath);
             var roam = Object.FindFirstObjectByType<MountainRun>();
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(FreeRoamMap.ScenePath));
             Assert.That(roam.IsFreeRoam);
             Assert.That(roam.Phase, Is.EqualTo(MountainPhase.Riding));
             Assert.That(roam.Replay, Is.Null);
+            Assert.That(roam.GetComponent<AccountPanel>(), Is.Null);
             Assert.That(roam.Elapsed, Is.Zero);
             AssertRidePresentation(roam, deck, finish, jacket);
 
             roam.ShowStart();
-            yield return WaitForScene(FreeRoamMap.MainMenuPath);
-            course = Object.FindFirstObjectByType<MountainRun>();
-            Assert.That(course.IsFreeRoam, Is.False);
-            Assert.That(course.Phase, Is.EqualTo(MountainPhase.Ready));
+            yield return null;
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(FreeRoamMap.ScenePath));
+            Assert.That(roam.Phase, Is.EqualTo(MountainPhase.Riding));
         }
 
         private static Color SharedRiderJacket(MountainRun run) =>
             run.transform.parent.Find("Segmented rider/Jacket").GetComponent<Renderer>().sharedMaterial.color;
+
+        [UnityTest]
+        public IEnumerator PausedKeyboardDropInResumesRidingAndResetsToTheSelectedStart()
+        {
+            yield return LoadBasin();
+            var rider = FindInBasin<LabRider>();
+            var map = FindInBasin<FreeRoamMap>();
+            var body = rider.GetComponent<Rigidbody>();
+            var background = InputSystem.settings.backgroundBehavior;
+            var routing = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                yield return null;
+                Assert.That(Time.timeScale, Is.Zero);
+
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit2));
+                yield return null;
+                Assert.That(Time.timeScale, Is.GreaterThan(0f));
+                Assert.That(Vector3.Distance(body.position, map.DropIn(1).position), Is.LessThan(0.1f));
+
+                body.position += Vector3.up * 2f;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+                yield return null;
+                Assert.That(Vector3.Distance(body.position, map.DropIn(1).position), Is.LessThan(0.1f));
+                Assert.That(rider.LandingCount, Is.Zero);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.editorInputBehaviorInPlayMode = routing;
+                InputSystem.settings.backgroundBehavior = background;
+            }
+        }
 
         private static void AssertRidePresentation(MountainRun run, Mesh deck, Material finish, Color jacket)
         {
@@ -445,14 +488,6 @@ namespace EchoMountain.Tests
             throw new AssertionException($"{typeof(T).Name} missing from Sunset Basin.");
         }
 
-        private static IEnumerator WaitForScene(string path)
-        {
-            float deadline = Time.realtimeSinceStartup + 10f;
-            while (SceneManager.GetActiveScene().path != path && Time.realtimeSinceStartup < deadline)
-                yield return null;
-            yield return null;
-            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(path));
-        }
     }
 }
 #endif
