@@ -1,14 +1,17 @@
 # Echo Mountain
 
-## Optional private account prototype (Review 2)
+The V3 Windows player drops you directly into **Sunset Basin Free Roam**. Open `Assets/EchoMountain/Scenes/SunsetBasin.unity` for editor play, or choose **Echo Mountain → Build Windows with Free Roam** to build the standalone player.
+
+## Optional private account prototype (historical Review 2 player)
 
 The existing offline game and local records remain available. To use private account history on this PC, run the local ASP.NET Core service with .NET 10:
 
 ```powershell
 dotnet dev-certs https --check --trust
 dotnet run --project AccountService/EchoMountain.Accounts.csproj
-```
 
+& ".\Builds\Review2-Accounts\EchoMountain.exe"
+```
 The service listens on `https://localhost:7186` by default and creates `AccountService/bin/.../accounts.db` on first run. For a different HTTPS endpoint, set `ECHO_ACCOUNT_URL` for the game and `ECHO_ACCOUNT_URL` plus `ECHO_ACCOUNT_DB` for the service. Keep the database, its backups, and the HTTPS certificate outside Git. No public host is configured.
 
 In the Glacier Pass menu or Results screen, select **Account [O]**. Sign up with an email, 12-character password, and display name, then sign in. Tab moves through account fields; Enter signs in and Ctrl+N creates an account. After a finished Pine, Summit, or Jump Practice run, open Account and select **Save result** (or Enter). **History [H]** shows private recent runs and personal bests. **Settings [S]** changes the display name (Ctrl+Enter saves); **Sign out [L]** revokes the current session. Escape closes the account panel. The service must be running for these actions; offline riding still works when it is unavailable. Sessions are held only in game memory and expire server-side after 12 hours.
@@ -19,9 +22,7 @@ Glacier Pass is an 860 m snowboarding course for Windows. Ride the smooth **Pine
 
 ## Free Roam in Sunset Basin
 
-Open `Assets/EchoMountain/Scenes/GlacierPassPolished.unity` and enter Play mode. Choose **Free Roam / Sunset Basin** with **F**, the right bumper, or the menu button. For a standalone build, use **Echo Mountain → Build Windows with Free Roam**.
-
-The **High Traverse** has open snow and rolling jumps. **West Ridge** has longer approaches and steeper landings. **Switchyard** has a wide box, two narrower rails, and side jumps. All three drop-ins lead into the same mountain. Pick a new drop-in from the pause menu, or press **R** / gamepad **B** to reset to the current one. Crashes also return you to that drop-in. Banked points stay with you until you return to the main menu.
+The **High Traverse** has open snow and rolling jumps. **West Ridge** has longer approaches and steeper landings. **Switchyard** has a wide box, two narrower rails, and side jumps. All three drop-ins lead into the same mountain. Pause with **Esc** or gamepad **Start** and pick a drop-in with **1–3** or the on-screen buttons. Press **R** or gamepad **B** during a ride to reset to your current drop-in. Crashes also return you to that drop-in. Banked points stay with you until you quit. The pause panel includes **Quit to Desktop**. Choose **Character and presentation** to switch between **Echo Rider**, **Alex**, and **Riley**, customize their colors, or compare **Toon shading** and the **Cinemachine camera**. Choices save locally. Both camera options use the closer 5.2 m follow distance and 2.4 m height.
 
 At a rail, follow the teal markers, pop onto the solid top, and land with the board in line with the rail. Ride off the end or pop out. Grind points bank after the snow landing. The sandbox has no race clock or finish line.
 
@@ -32,7 +33,7 @@ At a rail, follow the teal markers, pop onto the solid top, and land with the bo
 - **Recovery** — compare aligned, sideways, and switch landings. Bail or press **R/B** and confirm the rider returns upright with banked points and a clear camera.
 - **Visibility and performance** — watch the board and limbs against the sunset and in the fir shadows. Use the Unity Profiler to compare CPU/GPU frame times at the summit, through a grove, and across the park.
 
-## Play Glacier Pass
+## Play Glacier Pass in the historical player
 
 Run `Builds/EchoMountain-Customization/EchoMountain.exe` from its full build folder. Choose a line and select **Drop in**, or select **Jump practice**. Results show time, top speed, and banked trick points. Use **Retry** to repeat the same route or practice segment.
 
@@ -68,6 +69,6 @@ Press a flip direction with the pop or early in the air. A completed frontflip o
 
 ## Edit, build, and test
 
-Open the repository with Unity **6000.3.28f1** and load `Assets/EchoMountain/Scenes/GlacierPassPolished.unity`. The Free Roam build targets `Builds/SunsetBasin` if that folder is free. For a fresh automated output, pass `-echoBuildOutput <path-to-EchoMountain.exe>` to Unity batch mode; failed builds keep partial output in a sibling staging folder so the requested path remains retryable.
+Open the repository with Unity **6000.3.28f1**. The default player scene list contains Sunset Basin. The Free Roam build targets `Builds/SunsetBasin-V3` if that folder is free. To choose a fresh output in batch mode, pass `-echoBuildOutput <path-to-EchoMountain.exe>` with `-executeMethod EchoMountain.EditorTools.LabBuild.BuildWindowsFreeRoam`. Failed builds keep partial output in a sibling staging folder so the requested path remains retryable.
 
 The rider lab remains at `Assets/EchoMountain/Scenes/PhysicsLabRider.unity`. Run **Window → General → Test Runner → PlayMode → Run All** in Unity. See the [QA record](docs/QA.md), [milestones](PLANS.md), and [snowboard research blueprint](agent-context/01-GAME-IDEAS.md).
