@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using EchoMountain.Riding;
 using NUnit.Framework;
 using UnityEngine;
@@ -456,7 +456,7 @@ namespace EchoMountain.Tests
 
                 rider.ResetRider();
                 yield return null;
-                Assert.That(Vector3.Distance(view.transform.position, new Vector3(0f, 2.4f, 5.2f)), Is.LessThan(0.02f),
+                Assert.That(Vector3.Distance(view.transform.position, new Vector3(0f, 1.7f, 2.6f)), Is.LessThan(0.02f),
                     "The camera should return directly behind the spawn heading.");
             }
             finally

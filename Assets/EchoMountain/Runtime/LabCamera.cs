@@ -7,8 +7,8 @@ namespace EchoMountain.Riding
     public sealed class LabCamera : MonoBehaviour
     {
         [SerializeField] private Transform target;
-        [SerializeField, Min(1f)] private float followDistance = 5.2f;
-        [SerializeField, Min(0.5f)] private float followHeight = 2.4f;
+        [SerializeField, Min(1f)] private float followDistance = 2.6f;
+        [SerializeField, Min(0.5f)] private float followHeight = 1.7f;
         private Transform followedTarget;
         private Rigidbody targetBody;
         private LabRider rider;
@@ -135,12 +135,12 @@ namespace EchoMountain.Riding
             float lookAhead = Mathf.Lerp(3.5f, 8f, Mathf.InverseLerp(2f, 22f, lookSpeed));
             float lead = Mathf.Clamp(Mathf.DeltaAngle(heading, lookHeading) * 1.6f, -10f, 10f);
             Vector3 lookDirection = Quaternion.Euler(0f, lookHeading + lead, 0f) * Vector3.forward;
-            transform.LookAt(position + lookDirection * lookAhead + Vector3.up * 0.7f, Vector3.up);
+            transform.LookAt(position + lookDirection * lookAhead + Vector3.up * 0.2f, Vector3.up);
             if (useCinemachine)
             {
                 if (!virtualCamera) CreateCinemachine();
                 travelTarget.SetPositionAndRotation(position, Quaternion.Euler(0f, heading, 0f));
-                aimTarget.position = position + lookDirection * lookAhead + Vector3.up * 0.7f;
+                aimTarget.position = position + lookDirection * lookAhead + Vector3.up * 0.2f;
                 if (snap) virtualCamera.PreviousStateIsValid = false;
                 // The existing output camera owns obstruction and reset. Evaluate a single CM pipeline manually.
                 virtualCamera.InternalUpdateCameraState(Vector3.up, snap ? -1f : trackingDeltaTime);

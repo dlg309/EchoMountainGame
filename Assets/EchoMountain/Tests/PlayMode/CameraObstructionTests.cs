@@ -31,7 +31,7 @@ namespace EchoMountain.Tests
                 Physics.SyncTransforms();
                 // Camera damping uses real (unscaled) time, even in accelerated tests.
                 yield return new WaitForSecondsRealtime(2f);
-                Assert.That(view.transform.position.z, Is.EqualTo(-5.2f).Within(0.03f));
+                Assert.That(view.transform.position.z, Is.EqualTo(-2.6f).Within(0.03f));
                 Assert.That(Mathf.Abs(view.transform.right.y), Is.LessThan(0.001f));
             }
             finally
@@ -63,7 +63,7 @@ namespace EchoMountain.Tests
                 Physics.SyncTransforms();
                 yield return null;
                 yield return null;
-                Assert.That(view.transform.position.z, Is.EqualTo(-5.2f).Within(0.01f));
+                Assert.That(view.transform.position.z, Is.EqualTo(-2.6f).Within(0.01f));
                 collider.isTrigger = false;
                 Physics.SyncTransforms();
                 yield return null;
@@ -74,7 +74,7 @@ namespace EchoMountain.Tests
                 follow.SnapNextFrame();
                 yield return null;
                 yield return null;
-                Assert.That(view.transform.position.z, Is.GreaterThan(4.8f), "Replay direction changes must also resolve obstruction.");
+                Assert.That(view.transform.position.z, Is.GreaterThan(2.3f), "Replay direction changes must also resolve obstruction.");
             }
             finally
             {
