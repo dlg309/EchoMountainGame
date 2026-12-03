@@ -8,6 +8,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace EchoMountain.Tests
 {
@@ -108,6 +110,108 @@ namespace EchoMountain.Tests
             Assert.That(graphic.sharedMaterials[0].GetTexture("_BaseMap"), Is.Not.Null);
             Assert.That(graphic.sharedMaterials[1].GetTexture("_BaseMap"), Is.Not.Null);
             Assert.That(run.GetComponent<MeshFilter>().sharedMesh.name, Is.EqualTo("Twin-tip"));
+        }
+
+        [UnityTest]
+        public IEnumerator CharacterSelectionPersistsAndPreservesRidingBody()
+        {
+            string path = Path.Combine(directory, RiderCustomizationStore.FileName);
+            File.WriteAllText(path, "{\"version\":1,\"jacket\":2}");
+            var store = new RiderCustomizationStore(path);
+            Assert.That(store.Look.character, Is.Zero, "Existing saves use the original rider.");
+            yield return SceneManager.LoadSceneAsync(FreeRoamMap.ScenePath);
+            yield return null;
+            var run = UnityEngine.Object.FindFirstObjectByType<MountainRun>();
+            run.UseCustomization(store);
+            var rider = run.GetComponent<LabRider>();
+            var body = rider.GetComponent<Rigidbody>();
+            var visual = run.GetComponent<LabRiderVisual>();
+            var camera = UnityEngine.Object.FindFirstObjectByType<LabCamera>();
+            var colliders = run.GetComponentsInChildren<Collider>().Length;
+            var background = InputSystem.settings.backgroundBehavior;
+            var routing = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                for (int model = 1; model <= 3; model++)
+                {
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                    yield return null;
+                    yield return null;
+                    Assert.That(Time.timeScale, Is.Zero);
+                    Vector3 position = body.position;
+                    uint reset = rider.ResetCount;
+                    run.ChooseLookPart(6, 1);
+                    run.ChooseLookPart(7, 1);
+                    run.ChooseLookPart(8, 1);
+                    yield return null;
+                    int expected = model % 3;
+                    Assert.That(visual.SelectedCharacter, Is.EqualTo(expected));
+                    Assert.That(new RiderCustomizationStore(path).Look.character, Is.EqualTo(expected));
+                    Assert.That(body.position, Is.EqualTo(position));
+                    Assert.That(rider.ResetCount, Is.EqualTo(reset));
+                    Assert.That(run.GetComponentsInChildren<Collider>().Length, Is.EqualTo(colliders));
+                    Assert.That(camera.UsingCinemachine, Is.EqualTo(store.Look.cinemachine));
+                    var skins = run.transform.parent.GetComponentsInChildren<SkinnedMeshRenderer>();
+                    if (expected != 0)
+                    {
+                        Assert.That(skins, Has.Length.EqualTo(1));
+                        Assert.That(skins[0].sharedMesh.vertexCount, Is.GreaterThan(1000));
+                        Assert.That(skins[0].sharedMaterials[0].shader.name,
+                            Is.EqualTo(store.Look.toon ? "Toon/Toon" : "Universal Render Pipeline/Lit"));
+                        var baked = new Mesh();
+                        skins[0].BakeMesh(baked);
+                        Assert.That(baked.bounds.size.magnitude, Is.LessThan(4f), "The posed skin must stay rider-sized.");
+                        UnityEngine.Object.Destroy(baked);
+                    }
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    yield return null;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                    yield return null;
+                    yield return null;
+                    Assert.That(Time.timeScale, Is.GreaterThan(0f));
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    for (int tick = 0; tick < 90; tick++) yield return new WaitForFixedUpdate();
+                    Assert.That(rider.SpeedKmh, Is.GreaterThan(3f));
+                    run.RestartRun();
+                    yield return null;
+                    Assert.That(Vector3.Distance(camera.transform.position, body.position), Is.LessThan(12f));
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = routing;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CinemachineTracksTravelThroughAnAirborneSpinAndReset()
+        {
+            yield return SceneManager.LoadSceneAsync(FreeRoamMap.ScenePath);
+            yield return null;
+            var run = UnityEngine.Object.FindFirstObjectByType<MountainRun>();
+            var rider = run.GetComponent<LabRider>();
+            var body = rider.GetComponent<Rigidbody>();
+            var camera = UnityEngine.Object.FindFirstObjectByType<LabCamera>();
+            var look = new RiderLook { cinemachine = true };
+            run.GetComponent<LabRiderVisual>().ApplyCustomization(look);
+            Vector3 start = body.position;
+            Quaternion rotation = body.rotation;
+            rider.SetSpawn(start + Vector3.up * 25f, rotation);
+            body.linearVelocity = rotation * Vector3.forward * 12f;
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            float before = camera.transform.eulerAngles.y;
+            body.rotation *= Quaternion.Euler(0f, 180f, 0f);
+            for (int frame = 0; frame < 10; frame++) yield return null;
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(before, camera.transform.eulerAngles.y)), Is.LessThan(35f));
+            rider.SetSpawn(start, rotation);
+            yield return null;
+            yield return null;
+            Assert.That(Vector3.Distance(camera.transform.position, body.position), Is.LessThan(12f));
         }
 
         private static void AssertColor(Transform part, Color expected)

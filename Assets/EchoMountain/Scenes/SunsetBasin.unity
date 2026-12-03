@@ -1003,12 +1003,15 @@ MonoBehaviour:
   - start: {x: 132, y: 143.89157, z: 300}
     end: {x: 132, y: 139.96388, z: 314}
     surface: {fileID: 918194346}
+    path: {fileID: 781854133}
   - start: {x: 132, y: 124.87444, z: 383}
     end: {x: 132, y: 120.74812, z: 404}
     surface: {fileID: 2138655921}
+    path: {fileID: 266895482}
   - start: {x: 132, y: 107.17994, z: 467}
     end: {x: 127, y: 101.416336, z: 487}
     surface: {fileID: 1764230675}
+    path: {fileID: 693273307}
 --- !u!1 &70691617
 GameObject:
   m_ObjectHideFlags: 0
@@ -3290,6 +3293,114 @@ CapsuleCollider:
   m_Height: 2.908802
   m_Direction: 1
   m_Center: {x: 0, y: 1.454401, z: 0}
+--- !u!1 &266895480
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 266895481}
+  - component: {fileID: 266895482}
+  m_Layer: 0
+  m_Name: Grind centre spline
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &266895481
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 266895480}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.096857734, y: -0, z: -0, w: 0.99529827}
+  m_LocalPosition: {x: 132, y: 124.87444, z: 383}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 527073955}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &266895482
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 266895480}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dab5c7d4c32e743048dfca98e2d5914f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Splines::UnityEngine.Splines.SplineContainer
+  m_Spline:
+    m_EditModeType: 1
+    m_Knots: []
+    m_MetaData: []
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Splines:
+  - m_EditModeType: 1
+    m_Knots:
+    - Position:
+        x: 0
+        y: 0
+        z: 0
+      TangentIn:
+        x: -0
+        y: 0.00000015894572
+        z: -7.1338515
+      TangentOut:
+        x: 0
+        y: -0.00000015894572
+        z: 7.1338515
+      Rotation:
+        value:
+          x: 0
+          y: 0
+          z: 0
+          w: 1
+    - Position:
+        x: 0
+        y: -0.00000047683716
+        z: 21.401554
+      TangentIn:
+        x: -0
+        y: 0.00000015894572
+        z: -7.1338515
+      TangentOut:
+        x: 0
+        y: -0.00000015894572
+        z: 7.1338515
+      Rotation:
+        value:
+          x: 0
+          y: 0
+          z: 0
+          w: 1
+    m_MetaData: []
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Knots:
+    m_KnotsLink: []
 --- !u!1 &271618188
 GameObject:
   m_ObjectHideFlags: 0
@@ -5552,6 +5663,7 @@ Transform:
   - {fileID: 1047832188}
   - {fileID: 1452647488}
   - {fileID: 2133122475}
+  - {fileID: 266895481}
   m_Father: {fileID: 787014077}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &529523228
@@ -6373,6 +6485,7 @@ Transform:
   - {fileID: 353271113}
   - {fileID: 1348441055}
   - {fileID: 2102800296}
+  - {fileID: 693273306}
   m_Father: {fileID: 787014077}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &621964395
@@ -7635,6 +7748,114 @@ CapsuleCollider:
   m_Height: 2.724099
   m_Direction: 1
   m_Center: {x: 0, y: 1.3620495, z: 0}
+--- !u!1 &693273305
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 693273306}
+  - component: {fileID: 693273307}
+  m_Layer: 0
+  m_Name: Grind centre spline
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &693273306
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 693273305}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.13486785, y: -0.12104996, z: 0.016602993, w: 0.9833016}
+  m_LocalPosition: {x: 132, y: 107.17994, z: 467}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 600275035}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &693273307
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 693273305}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dab5c7d4c32e743048dfca98e2d5914f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Splines::UnityEngine.Splines.SplineContainer
+  m_Spline:
+    m_EditModeType: 1
+    m_Knots: []
+    m_MetaData: []
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Splines:
+  - m_EditModeType: 1
+    m_Knots:
+    - Position:
+        x: 0
+        y: 0
+        z: 0
+      TangentIn:
+        x: -0.00000031789145
+        y: -0
+        z: -7.135351
+      TangentOut:
+        x: 0.00000031789145
+        y: 0
+        z: 7.135351
+      Rotation:
+        value:
+          x: 0
+          y: 0
+          z: 0
+          w: 1
+    - Position:
+        x: 0.0000009536743
+        y: 0
+        z: 21.406054
+      TangentIn:
+        x: -0.00000031789145
+        y: -0
+        z: -7.135351
+      TangentOut:
+        x: 0.00000031789145
+        y: 0
+        z: 7.135351
+      Rotation:
+        value:
+          x: 0
+          y: 0
+          z: 0
+          w: 1
+    m_MetaData: []
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Knots:
+    m_KnotsLink: []
 --- !u!1 &693298156
 GameObject:
   m_ObjectHideFlags: 0
@@ -8679,6 +8900,114 @@ CapsuleCollider:
   m_Height: 2.2730246
   m_Direction: 1
   m_Center: {x: 0, y: 1.1365123, z: 0}
+--- !u!1 &781854131
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 781854132}
+  - component: {fileID: 781854133}
+  m_Layer: 0
+  m_Name: Grind centre spline
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &781854132
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 781854131}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.13633303, y: -0, z: -0, w: 0.99066305}
+  m_LocalPosition: {x: 132, y: 143.89157, z: 300}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1904413783}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &781854133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 781854131}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dab5c7d4c32e743048dfca98e2d5914f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Splines::UnityEngine.Splines.SplineContainer
+  m_Spline:
+    m_EditModeType: 1
+    m_Knots: []
+    m_MetaData: []
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Splines:
+  - m_EditModeType: 1
+    m_Knots:
+    - Position:
+        x: 0
+        y: 0
+        z: 0
+      TangentIn:
+        x: -0
+        y: 0.00000007947286
+        z: -4.8468404
+      TangentOut:
+        x: 0
+        y: -0.00000007947286
+        z: 4.8468404
+      Rotation:
+        value:
+          x: 0
+          y: 0
+          z: 0
+          w: 1
+    - Position:
+        x: 0
+        y: -0.00000023841858
+        z: 14.540521
+      TangentIn:
+        x: -0
+        y: 0.00000007947286
+        z: -4.8468404
+      TangentOut:
+        x: 0
+        y: -0.00000007947286
+        z: 4.8468404
+      Rotation:
+        value:
+          x: 0
+          y: 0
+          z: 0
+          w: 1
+    m_MetaData: []
+    m_Closed: 0
+    m_IntData:
+      m_Data: []
+    m_FloatData:
+      m_Data: []
+    m_Float4Data:
+      m_Data: []
+    m_ObjectData:
+      m_Data: []
+  m_Knots:
+    m_KnotsLink: []
 --- !u!1 &785378009
 GameObject:
   m_ObjectHideFlags: 0
@@ -20301,6 +20630,7 @@ Transform:
   - {fileID: 1979243667}
   - {fileID: 1151731845}
   - {fileID: 1896824365}
+  - {fileID: 781854132}
   m_Father: {fileID: 787014077}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1918532153

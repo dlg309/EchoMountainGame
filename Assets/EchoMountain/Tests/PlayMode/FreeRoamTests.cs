@@ -89,6 +89,23 @@ namespace EchoMountain.Tests
             run.transform.parent.Find("Segmented rider/Jacket").GetComponent<Renderer>().sharedMaterial.color;
 
         [UnityTest]
+        public IEnumerator RailSplinesMeetThePhysicalFeatureEndpoints()
+        {
+            yield return LoadBasin();
+            var map = FindInBasin<FreeRoamMap>();
+            foreach (var rail in map.Rails)
+            {
+                Assert.That(rail.path, Is.Not.Null);
+                Vector3 start = rail.path.EvaluatePosition(0f);
+                Vector3 end = rail.path.EvaluatePosition(1f);
+                Assert.That(Vector3.Distance(start, rail.start), Is.LessThan(0.001f));
+                Assert.That(Vector3.Distance(end, rail.end), Is.LessThan(0.001f));
+                Assert.That(rail.surface.enabled, Is.True);
+                Assert.That(rail.surface.isTrigger, Is.False);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PausedKeyboardDropInResumesRidingAndResetsToTheSelectedStart()
         {
             yield return LoadBasin();

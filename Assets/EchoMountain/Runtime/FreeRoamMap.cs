@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Splines;
 
 namespace EchoMountain.Riding
 {
@@ -14,6 +15,20 @@ namespace EchoMountain.Riding
             public Vector3 start;
             public Vector3 end;
             public BoxCollider surface;
+            public SplineContainer path;
+
+            internal void Frame(Vector3 position, out Vector3 centre, out Vector3 along, out Vector3 normal)
+            {
+                centre = surface.transform.position;
+                along = surface.transform.forward;
+                normal = surface.transform.up;
+                if (!path || path.Spline.Count < 2) return;
+                SplineUtility.GetNearestPoint(path.Spline, path.transform.InverseTransformPoint(position),
+                    out Unity.Mathematics.float3 nearest, out float t);
+                centre = path.transform.TransformPoint(nearest);
+                along = path.transform.TransformDirection(path.Spline.EvaluateTangent(t)).normalized;
+                normal = path.transform.TransformDirection(path.Spline.EvaluateUpVector(t)).normalized;
+            }
         }
 
         [SerializeField] private Terrain terrain;

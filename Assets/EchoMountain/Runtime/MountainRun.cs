@@ -345,8 +345,22 @@ namespace EchoMountain.Riding
 
         public void ChooseLookPart(int part, int direction)
         {
-            if (Phase != MountainPhase.Ready || Customization == null || part < 0 || part > 5) return;
+            if ((Phase != MountainPhase.Ready && !(IsFreeRoam && hud.IsPaused)) ||
+                Customization == null || part < 0 || part > 8) return;
             RiderLook look = Customization.Look.Copy();
+            if (part >= 6)
+            {
+                if (part == 6)
+                {
+                    int models = RiderCustomization.CharacterNames.Length;
+                    look.character = (look.character + (direction < 0 ? models - 1 : 1)) % models;
+                }
+                if (part == 7) look.toon = !look.toon;
+                if (part == 8) look.cinemachine = !look.cinemachine;
+                Customization.Set(look);
+                GetComponent<LabRiderVisual>()?.ApplyCustomization(look);
+                return;
+            }
             int count = part < 4 ? RiderCustomization.ColorNames.Length : RiderCustomization.DeckNames.Length;
             int value = part == 0 ? look.jacket : part == 1 ? look.pants : part == 2 ? look.helmet
                 : part == 3 ? look.goggles : part == 4 ? look.topside : look.underside;
@@ -405,7 +419,7 @@ namespace EchoMountain.Riding
             float width = Screen.width / scale;
             float height = Screen.height / scale;
 
-            if (customizing && Phase == MountainPhase.Ready)
+            if ((customizing && Phase == MountainPhase.Ready) || (hud.IsPaused && hud.ShowCustomization))
             {
                 DrawCustomization(width, height);
                 GUI.color = color;
@@ -480,29 +494,38 @@ namespace EchoMountain.Riding
         private void DrawCustomization(float width, float height)
         {
             float x = (width - 700f) * 0.5f;
-            float y = (height - 610f) * 0.5f;
-            Panel(new Rect(x, y, 700f, 610f), ice);
+            float y = (height - 680f) * 0.5f;
+            Panel(new Rect(x, y, 700f, 680f), ice);
             GUI.Label(new Rect(x + 28f, y + 18f, 640f, 28f), "ECHO MOUNTAIN    /    YOUR LOOK", eyebrow);
             GUI.Label(new Rect(x + 26f, y + 47f, 640f, 64f), "Customize", headline);
-            GUI.Label(new Rect(x + 29f, y + 112f, 630f, 32f), "Choose a color or graphic. Your look follows you into every mode.", copy);
-            string[] labels = { "Jacket", "Pants", "Helmet", "Goggles", "Topside", "Underside" };
+            GUI.Label(new Rect(x + 29f, y + 112f, 630f, 32f), "Choose your rider, colors and camera.", copy);
+            string[] labels = { "Character", "Jacket", "Pants", "Helmet", "Goggles", "Topside", "Underside", "Shading", "Camera" };
             RiderLook look = Customization.Look;
             int[] choices = { look.jacket, look.pants, look.helmet, look.goggles, look.topside, look.underside };
             for (int index = 0; index < labels.Length; index++)
             {
-                float row = y + 161f + 61f * index;
+                float row = y + 156f + 49f * index;
+                int part = index == 0 ? 6 : index <= 6 ? index - 1 : index;
                 GUI.Label(new Rect(x + 29f, row + 8f, 135f, 31f), labels[index], copy);
-                if (GUI.Button(new Rect(x + 176f, row, 45f, 39f), "<", button)) ChooseLookPart(index, -1);
-                string name = index < 4 ? RiderCustomization.ColorNames[choices[index]] : RiderCustomization.DeckNames[choices[index]];
+                if (GUI.Button(new Rect(x + 176f, row, 45f, 39f), "<", button)) ChooseLookPart(part, -1);
+                string name = part == 6 ? RiderCustomization.CharacterNames[look.character]
+                    : part == 7 ? (look.toon ? "Toon" : "Soft lighting")
+                    : part == 8 ? (look.cinemachine ? "Cinemachine" : "Echo chase")
+                    : part < 4 ? RiderCustomization.ColorNames[choices[part]] : RiderCustomization.DeckNames[choices[part]];
                 GUI.Label(new Rect(x + 239f, row + 8f, 205f, 30f), name, copy);
-                if (GUI.Button(new Rect(x + 451f, row, 45f, 39f), ">", button)) ChooseLookPart(index, 1);
-                Color swatch = index < 4 ? RiderCustomization.Colors[choices[index]] : RiderCustomization.DeckColors[choices[index]];
+                if (GUI.Button(new Rect(x + 451f, row, 45f, 39f), ">", button)) ChooseLookPart(part, 1);
+                if (part >= 6) continue;
+                Color swatch = part < 4 ? RiderCustomization.Colors[choices[part]] : RiderCustomization.DeckColors[choices[part]];
                 Fill(new Rect(x + 535f, row + 3f, 120f, 33f), swatch);
-                if (index >= 4)
-                    Fill(new Rect(x + 585f, row + 3f, 19f, 33f), RiderCustomization.DeckAccents[choices[index]]);
+                if (part >= 4)
+                    Fill(new Rect(x + 585f, row + 3f, 19f, 33f), RiderCustomization.DeckAccents[choices[part]]);
             }
-            GUI.Label(new Rect(x + 29f, y + 537f, 440f, 29f), Customization.Notice, eyebrow);
-            if (GUI.Button(new Rect(x + 525f, y + 538f, 130f, 43f), "Done", button)) customizing = false;
+            GUI.Label(new Rect(x + 29f, y + 620f, 440f, 29f), Customization.Notice, eyebrow);
+            if (GUI.Button(new Rect(x + 525f, y + 620f, 130f, 43f), "Done", button))
+            {
+                customizing = false;
+                hud.ShowCustomization = false;
+            }
         }
 
         private void DrawScore(Rect rect)

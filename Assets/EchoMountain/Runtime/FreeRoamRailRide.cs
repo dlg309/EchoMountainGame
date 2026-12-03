@@ -48,8 +48,8 @@ namespace EchoMountain.Riding
 
             Transform surface = active.surface.transform;
             if (contact.surface == active.surface) lastContact = Time.fixedTime;
-            Vector3 along = surface.forward * directionSign;
-            Vector3 normal = surface.up;
+            active.Frame(body.position, out Vector3 centre, out Vector3 tangent, out Vector3 normal);
+            Vector3 along = tangent * directionSign;
             float speed = Vector3.Dot(body.linearVelocity, along);
             bool supported = Time.fixedTime - lastContact <= 0.045f;
             if (!supported || speed < 1.8f || pop)
@@ -62,8 +62,8 @@ namespace EchoMountain.Riding
             }
 
             duration += Time.fixedDeltaTime;
-            Vector3 side = surface.right;
-            float offset = Vector3.Dot(body.position - surface.position, side);
+            Vector3 side = Vector3.Cross(normal, tangent).normalized;
+            float offset = Vector3.Dot(body.position - centre, side);
             float slip = Vector3.Dot(body.linearVelocity, side);
             float lateral = Mathf.Clamp(-offset * 36f - slip * 10f, -14f, 14f);
             body.AddForce(side * lateral - along * 0.35f, ForceMode.Acceleration);
@@ -85,8 +85,7 @@ namespace EchoMountain.Riding
         private bool TryEnter(FreeRoamMap.Rail rail)
         {
             Transform surface = rail.surface.transform;
-            Vector3 along = surface.forward;
-            Vector3 normal = surface.up;
+            rail.Frame(body.position, out _, out Vector3 along, out Vector3 normal);
             Vector3 travel = Vector3.ProjectOnPlane(body.linearVelocity, normal);
             float forwardSpeed = Vector3.Dot(travel, along);
             Vector3 boardForward = body.rotation * Vector3.forward;

@@ -33,6 +33,8 @@ namespace EchoMountain.Riding
         private readonly float[] grabBlend = new float[2];
         private bool replaying;
         private float replayEdge;
+        private CharacterModel character;
+        public int SelectedCharacter { get; private set; }
 
         public RiderVisualPose CapturePose() => new()
         {
@@ -106,16 +108,32 @@ namespace EchoMountain.Riding
         public void ApplyCustomization(RiderLook look)
         {
             if (!RiderCustomization.Valid(look) || fabric == null) return;
-            fabric.color = RiderCustomization.Colors[look.jacket];
-            trousers.color = RiderCustomization.Colors[look.pants];
-            shell.color = RiderCustomization.Colors[look.helmet];
-            visor.color = RiderCustomization.Colors[look.goggles];
+            if (SelectedCharacter != look.character)
+            {
+                GameObject prefab = look.character == 0 ? null : Resources.Load<GameObject>("Characters/" + look.character);
+                character?.Dispose();
+                character = prefab ? new CharacterModel(prefab, rig) : null;
+                SelectedCharacter = character != null ? look.character : 0;
+                foreach (var part in new[] { jacket, thighs[0], thighs[1], shins[0], shins[1],
+                    sleeves[0], sleeves[1], forearms[0], forearms[1], gloves[0], gloves[1] })
+                    part.GetComponent<Renderer>().enabled = character == null;
+                helmet.localScale = character == null ? new Vector3(0.25f, 0.27f, 0.26f)
+                    : new Vector3(0.34f, 0.34f, 0.34f);
+            }
+            RiderShading.Apply(fabric, RiderCustomization.Colors[look.jacket], look.toon);
+            RiderShading.Apply(trousers, RiderCustomization.Colors[look.pants], look.toon);
+            RiderShading.Apply(shell, RiderCustomization.Colors[look.helmet], look.toon);
+            RiderShading.Apply(visor, RiderCustomization.Colors[look.goggles], look.toon);
+            character?.Apply(look);
             bindings.color = RiderCustomization.DeckAccents[look.topside];
             if (graphicDeck)
             {
                 Paint(topTexture, look.topside);
                 Paint(baseTexture, look.underside);
             }
+            foreach (var camera in FindObjectsByType<LabCamera>(FindObjectsSortMode.None))
+                if (camera.Follows(transform)) camera.UseCinemachine(look.cinemachine);
+            Pose(0f, 0f);
         }
 
         private void BuildBoardGraphics()
@@ -214,6 +232,7 @@ namespace EchoMountain.Riding
             SetSegment(jacket, hips, shoulder, 0.32f, 0.48f, 0.16f);
             helmet.localPosition = shoulder + new Vector3(0.035f + lean * 0.14f, 0.22f, 0f);
             helmet.localRotation = Quaternion.Euler(0f, -42f - edge * 16f, 0f);
+            character?.Torso(hips, shoulder, helmet.localPosition);
 
             for (int i = 0; i < 2; i++)
             {
@@ -239,6 +258,7 @@ namespace EchoMountain.Riding
                 SetSegment(sleeves[i], upper, elbow, 0.15f, 0.15f, 0.08f);
                 SetSegment(forearms[i], elbow, hand, 0.13f, 0.13f, 0.08f);
                 gloves[i].localPosition = hand;
+                character?.Limbs(i, hip, knee, ankle, upper, elbow, hand);
             }
         }
 
@@ -292,6 +312,7 @@ namespace EchoMountain.Riding
 
         private void OnDestroy()
         {
+            character?.Dispose();
             if (rig) Destroy(rig.gameObject);
             Destroy(trousers);
             Destroy(fabric);

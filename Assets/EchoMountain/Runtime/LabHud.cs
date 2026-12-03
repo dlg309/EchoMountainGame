@@ -22,6 +22,7 @@ namespace EchoMountain.Riding
         internal bool IsPaused { get; private set; }
         internal bool ShowDiagnostics { get; set; } = true;
         internal bool ShowTricks { get; set; }
+        internal bool ShowCustomization { get; set; }
 
         private void Awake()
         {
@@ -34,7 +35,7 @@ namespace EchoMountain.Riding
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (!IsPaused || !run || !run.IsFreeRoam || keyboard == null) return;
+            if (!IsPaused || ShowCustomization || !run || !run.IsFreeRoam || keyboard == null) return;
 
             for (int index = 0; index < Mathf.Min(run.DropInCount, 9); index++)
             {
@@ -60,6 +61,7 @@ namespace EchoMountain.Riding
         {
             if (paused == IsPaused || (paused && Time.timeScale <= 0f)) return;
             IsPaused = paused;
+            if (!paused) ShowCustomization = false;
             pauseReason = "";
             if (paused)
             {
@@ -148,11 +150,11 @@ namespace EchoMountain.Riding
             RideLabel(new Rect(gaugeX + 85f, gaugeY + 117f, 110f, 42f), $"{rider.SpeedKmh:F0}", large);
             RideLabel(new Rect(gaugeX + 154f, gaugeY + 133f, 55f, 20f), "km/h", small);
 
-            if (IsPaused)
+            if (IsPaused && !ShowCustomization)
             {
                 float x = (width - 440f) * 0.5f;
                 bool isFreeRoam = run && run.IsFreeRoam;
-                float panelHeight = isFreeRoam ? 283f + 40f * run.DropInCount : run ? 256f : 204f;
+                float panelHeight = isFreeRoam ? 329f + 40f * run.DropInCount : run ? 256f : 204f;
                 float y = (height - panelHeight) * 0.5f;
                 DrawPanel(new Rect(x, y, 440f, panelHeight));
                 GUI.Label(new Rect(x + 20f, y + 12f, 400f, 28f), "ECHO MOUNTAIN   /   PAUSED", title);
@@ -178,11 +180,13 @@ namespace EchoMountain.Riding
                 }
                 if (isFreeRoam)
                 {
-                    GUI.Label(new Rect(x + 20f, y + 227f, 400f, 22f), "CHANGE DROP-IN", title);
+                    if (GUI.Button(new Rect(x + 20f, y + 227f, 400f, 36f), "Character and presentation", button))
+                        ShowCustomization = true;
+                    GUI.Label(new Rect(x + 20f, y + 273f, 400f, 22f), "CHANGE DROP-IN", title);
                     for (int i = 0; i < run.DropInCount; i++)
                     {
                         string label = i < 9 ? $"{i + 1}   {run.DropInName(i)}" : run.DropInName(i);
-                        if (GUI.Button(new Rect(x + 20f, y + 253f + 40f * i, 400f, 34f), label, button))
+                        if (GUI.Button(new Rect(x + 20f, y + 299f + 40f * i, 400f, 34f), label, button))
                             SelectDropIn(i);
                     }
                 }

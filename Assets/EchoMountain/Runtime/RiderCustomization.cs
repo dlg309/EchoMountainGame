@@ -15,12 +15,16 @@ namespace EchoMountain.Riding
         public int goggles;
         public int topside;
         public int underside;
+        public int character;
+        public bool toon;
+        public bool cinemachine;
 
         public RiderLook Copy() => (RiderLook)MemberwiseClone();
     }
 
     public static class RiderCustomization
     {
+        public static readonly string[] CharacterNames = { "Echo Rider", "Alex", "Riley" };
         public static readonly string[] ColorNames = { "Ember", "Glacier", "Pine", "Slate", "Snow" };
         public static readonly Color[] Colors =
         {
@@ -41,7 +45,8 @@ namespace EchoMountain.Riding
         public static bool Valid(RiderLook look) => look != null && look.version == 1
             && InRange(look.jacket, ColorNames.Length) && InRange(look.pants, ColorNames.Length)
             && InRange(look.helmet, ColorNames.Length) && InRange(look.goggles, ColorNames.Length)
-            && InRange(look.topside, DeckNames.Length) && InRange(look.underside, DeckNames.Length);
+            && InRange(look.topside, DeckNames.Length) && InRange(look.underside, DeckNames.Length)
+            && InRange(look.character, CharacterNames.Length);
 
         private static bool InRange(int index, int count) => index >= 0 && index < count;
     }

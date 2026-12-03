@@ -3,7 +3,9 @@
   "rootNamespace": "EchoMountain.Tests",
   "references": [
     "EchoMountain.Runtime",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "Unity.Splines",
+    "Unity.Mathematics"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"

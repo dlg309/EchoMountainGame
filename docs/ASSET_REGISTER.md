@@ -1,6 +1,19 @@
 ﻿# Asset register
 
-- 2026-12-03. High Traverse uses `PineTree_Snow_1.fbx` and `Rock_Snow_1.fbx` from Quaternius's **150+ LowPoly Nature Models** pack, distributed under CC0 1.0. The original FBXs are under `Assets/ThirdParty/Quaternius/Nature`. The scene uses one fitted pine and three decorative instances of the rock with remapped Sunset Basin URP materials. The original tree's capsule supplies collision. **Echo Mountain → Apply High Traverse scenery** reproduces the placement on the original grove. [Publisher and license](https://quaternius.itch.io/150-lowpoly-nature-models)
+- 2026-12-03. The retained Quaternius source files are listed below. Each source and license keeps its Unity `.meta` file. The two CC0 riders are exposed as Alex and Riley beside the original Echo Rider. The runtime adapts the original skin bones to Echo Mountain's joint targets, fits the head beneath the existing helmet and keeps the original board, boots and bindings. The source FBXs are unmodified.
+
+| Retained file under `Assets/ThirdParty/Quaternius/` | Source and license | Use |
+| --- | --- | --- |
+| `Nature/PineTree_Snow_1.fbx` | Quaternius 150+ LowPoly Nature Models, CC0 1.0 | One High Traverse pine |
+| `Nature/Rock_Snow_1.fbx` | Same pack, CC0 1.0 | Three decorative rocks |
+| `Nature/License.txt` | CC0 declaration and original publisher URL | Nature provenance |
+| `Rider/Casual_Male.fbx` | Ultimate Animated Character Pack, Quaternius, CC0 1.0 | Alex |
+| `Rider/Casual_Female.fbx` | Same pack, CC0 1.0 | Riley |
+| `Rider/License.txt` | Original pack license supplied by the user | Rider provenance |
+
+The generated adaptations are `Assets/EchoMountain/Resources/Characters/1.prefab` and `2.prefab`. `RiderToon.mat` uses the installed Unity Toon Shader package under that package's license. Cinemachine 3.1.8, Splines 2.9.2 and Toon Shader 0.16.1-preview are pinned through the manifest and lockfile. High Traverse materials retain warm light and cool shadows. **Echo Mountain → Apply High Traverse scenery** reproduces the pine and rock placement. [Nature source](https://quaternius.itch.io/150-lowpoly-nature-models), [character source](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
+
+- 2026-12-03. Dependency pruning used Sunset Basin, PhysicsLabRider, all EchoMountain prefabs and all EchoMountain Resources entries. `AssetDatabase.GetDependencies` produced a 73-entry allowlist across 7 roots. `AssetDatabase.DeleteAsset` removed 607 unreferenced files from the duplicate Ultimate Nature Pack and Cozy Winter Props folders. Both pack folders and their folder metadata were removed. The deleted-file list and unresolved-GUID check are in `Logs/Dec7-QA/deleted-assets.txt` and `missing-active-guids.txt`. The active GUID check reported zero unresolved references. The previously imported full character pack and Kenney pack remain local user imports, outside this task's source selection and commits. Kenney's included `License.txt` declares CC0 and pack version 1.1. Its textures have not been assigned to the shipped snow effect.
 
 - 2026-11-23. Sunset Basin uses original Unity terrain, snow layers, fir meshes, distant peaks, riding features, a twin-tip deck, and a sunset shader. Editable sources are in Assets/EchoMountain/Editor/SunsetBasin*.cs and Assets/EchoMountain/Runtime/SunsetBasinSky.shader. The supplied images and local Starter Kit informed shapes, palette, feature spacing, and framing. The mode uses Echo Mountain's own pose and sound scripts.
 

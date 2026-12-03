@@ -31,6 +31,7 @@ namespace EchoMountain.EditorTools
             {
                 var rail = map.Rails[i];
                 features[i] = FitRail(park.GetChild(i), rail.start, rail.end, i == 0);
+                features[i].path = rail.path;
             }
             return features;
         }
