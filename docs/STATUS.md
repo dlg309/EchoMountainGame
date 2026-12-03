@@ -246,3 +246,7 @@ Added measured 180s and 360s, Indy and Melon poses, landing-based scoring with c
 ## Windows tricks playtest (2026-11-09 00:19 -05:00)
 
 The final build is at `Builds/GlacierPass-Tricks/EchoMountain.exe`. The revised Windows playtest passed the mouse-driven practice, pause, resume, retry, mute, full Pine descent, and quit flow. The final camera revision passed the full 22-case suite and launched to the title screen. Hardware input and listening remain open. The next independent milestone is saved records, then previous-run ghost and replay.
+
+### Latest camera preview — 2026-12-03
+
+Source `3fdd2ba`: both cameras now follow at 2.6 m back / 1.7 m high, with a lower aim target to keep the board visible. The user requested roughly twice the rider screen height. New player: `C:/EchoMountainBuilds/V3-Dec7-CloseCamera-r2/EchoMountain.exe`. Build succeeded; 70/70 distance regression tests and the final rendered framing check passed. User camera review and three physical keyboard runs remain pending. Earlier 5.2 m notes describe the previous candidate.

@@ -1,4 +1,4 @@
-﻿# Echo Mountain project guidance
+# Echo Mountain project guidance
 
 Read `docs/BUILD_BRIEF.md`, `PLANS.md`, `docs/STATUS.md`, and `docs/HANDOFF.md` before continuing. The repository root is the selected Unity project; preserve existing user changes and Unity GUIDs. Check Git and applicable nested AGENTS.md files before editing, and do not create another project or touch the separate running tutorial.
 
@@ -113,3 +113,7 @@ Keep the snapshot current and append a dated **Changed / Checked / Next** entry 
 - **Changed** — added the detailed build plan, verified legacy reuse candidates, and kept Unity Toon Shader on the presentation checklist.
 - **Checked** — verified the current checkout, the local starter demo, Unity executable files for `6000.3.28f1` and `6000.6.8f1`, the earlier game's source, and the published research page. Unity launch, setup, asset imports, and gameplay checks are unrun.
 - **Next** — complete M0 and replace the snapshot with the actual project root, editor version, compile result, and Windows smoke-build result.
+
+### Latest camera preview � 2026-12-03
+
+Source `3fdd2ba`: both cameras now follow at 2.6 m back / 1.7 m high, with a lower aim target to keep the board visible. The user requested roughly twice the rider screen height. New player: `C:/EchoMountainBuilds/V3-Dec7-CloseCamera-r2/EchoMountain.exe`. Build succeeded; 70/70 distance regression tests and the final rendered framing check passed. User camera review and three physical keyboard runs remain pending. Earlier 5.2 m notes describe the previous candidate.
