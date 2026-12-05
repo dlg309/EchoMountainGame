@@ -104,7 +104,7 @@ namespace EchoMountain.Tests
             AssertColor(rig.Find("Rear thigh"), RiderCustomization.Colors[look.pants]);
             AssertColor(rig.Find("Helmet"), RiderCustomization.Colors[look.helmet]);
             AssertColor(rig.Find("Helmet/Goggles"), RiderCustomization.Colors[look.goggles]);
-            AssertColor(rig.Find("Front binding"), RiderCustomization.DeckAccents[look.topside]);
+            AssertColor(rig.Find("Front binding"), RiderCustomization.DeckAccents[look.bindings]);
             var graphic = run.transform.Find("Board graphics").GetComponent<MeshRenderer>();
             Assert.That(graphic.sharedMaterials.Length, Is.EqualTo(2));
             Assert.That(graphic.sharedMaterials[0].GetTexture("_BaseMap"), Is.Not.Null);
@@ -118,7 +118,7 @@ namespace EchoMountain.Tests
             string path = Path.Combine(directory, RiderCustomizationStore.FileName);
             File.WriteAllText(path, "{\"version\":1,\"jacket\":2}");
             var store = new RiderCustomizationStore(path);
-            Assert.That(store.Look.character, Is.Zero, "Existing saves use the original rider.");
+            Assert.That(store.Look.character, Is.EqualTo(1), "Removed default rider migrates to the kept Casual Male.");
             yield return SceneManager.LoadSceneAsync(FreeRoamMap.ScenePath);
             yield return null;
             var run = UnityEngine.Object.FindFirstObjectByType<MountainRun>();
@@ -147,7 +147,7 @@ namespace EchoMountain.Tests
                     run.ChooseLookPart(7, 1);
                     run.ChooseLookPart(8, 1);
                     yield return null;
-                    int expected = model % 3;
+                    int expected = RiderCustomization.Roster[model];
                     Assert.That(visual.SelectedCharacter, Is.EqualTo(expected));
                     Assert.That(new RiderCustomizationStore(path).Look.character, Is.EqualTo(expected));
                     Assert.That(body.position, Is.EqualTo(position));
@@ -162,8 +162,8 @@ namespace EchoMountain.Tests
                         Assert.That(skins[0].sharedMaterials[0].shader.name,
                             Is.EqualTo(store.Look.toon ? "Toon/Toon" : "Universal Render Pipeline/Lit"));
                         var baked = new Mesh();
-                        skins[0].BakeMesh(baked);
-                        Assert.That(baked.bounds.size.magnitude, Is.LessThan(4f), "The posed skin must stay rider-sized.");
+                        skins[0].BakeMesh(baked, true);
+                        Assert.That(skins[0].bounds.size.magnitude, Is.LessThan(3f), "The posed skin must stay rider-sized in world metres.");
                         UnityEngine.Object.Destroy(baked);
                     }
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState());
@@ -212,6 +212,153 @@ namespace EchoMountain.Tests
             yield return null;
             yield return null;
             Assert.That(Vector3.Distance(camera.transform.position, body.position), Is.LessThan(12f));
+        }
+
+        [UnityTest]
+        public IEnumerator GalleryContainsOnlyPackModelsWithOriginalColorsAndFixedLengthLimbs()
+        {
+            yield return SceneManager.LoadSceneAsync(FreeRoamMap.ScenePath);
+            yield return null;
+            var run = UnityEngine.Object.FindFirstObjectByType<MountainRun>();
+            var visual = run.GetComponent<LabRiderVisual>();
+            var rig = run.transform.parent.Find("Segmented rider");
+            for (int index = 0; index < RiderCustomization.CharacterNames.Length; index++)
+            {
+                var prefab = Resources.Load<GameObject>("Characters/" + index);
+                Assert.That(prefab, Is.Not.Null);
+                Assert.That(Resources.Load<Texture2D>("Characters/Portraits/" + index), Is.Not.Null);
+                visual.ApplyCustomization(new RiderLook { character = index });
+                yield return null;
+                var skin = rig.Find("Selected character").GetComponentInChildren<SkinnedMeshRenderer>();
+                var source = prefab.GetComponentInChildren<SkinnedMeshRenderer>();
+                Assert.That(skin.sharedMesh, Is.EqualTo(source.sharedMesh));
+                for (int slot = 0; slot < skin.sharedMaterials.Length; slot++)
+                    Assert.That(Vector4.Distance(skin.sharedMaterials[slot].color, source.sharedMaterials[slot].color), Is.LessThan(0.0001f));
+                Assert.That(rig.Find("Helmet").GetComponent<Renderer>().enabled, Is.False);
+                Vector3[] scales = Array.ConvertAll(skin.bones, bone => bone.localScale);
+                Transform upper = Array.Find(skin.bones, bone => bone.name == "UpperLeg.L");
+                Transform lower = Array.Find(skin.bones, bone => bone.name == "LowerLeg.L");
+                Transform foot = Array.Find(skin.bones, bone => bone.name == "Foot.L");
+                float thighLength = Vector3.Distance(upper.position, lower.position);
+                float shinLength = Vector3.Distance(lower.position, foot.position);
+                run.GetComponent<LabRider>().RequestJump();
+                for (int frame = 0; frame < 5; frame++) yield return null;
+                for (int bone = 0; bone < skin.bones.Length; bone++)
+                    Assert.That(skin.bones[bone].localScale, Is.EqualTo(scales[bone]), "Pose must not stretch limbs: " + index);
+                Assert.That(Vector3.Distance(upper.position, lower.position), Is.EqualTo(thighLength).Within(0.002f));
+                Assert.That(Vector3.Distance(lower.position, foot.position), Is.EqualTo(shinLength).Within(0.002f));
+                var baked = new Mesh();
+                skin.BakeMesh(baked, true);
+                Assert.That(skin.bounds.size.y, Is.GreaterThan(0.5f), "The rider must not shrink below visible size: " + index);
+                Assert.That(skin.bounds.size.magnitude, Is.LessThan(3f), "World-space rider size: " + index);
+                UnityEngine.Object.Destroy(baked);
+                run.RestartRun();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PausedZombieRemainsVisible([Values(false, true)] bool toon)
+        {
+            yield return SceneManager.LoadSceneAsync(FreeRoamMap.ScenePath);
+            yield return null;
+            var run = UnityEngine.Object.FindFirstObjectByType<MountainRun>();
+            Time.timeScale = 0f;
+            run.GetComponent<LabRiderVisual>().ApplyCustomization(new RiderLook { character = 44, toon = toon });
+            yield return null;
+            var skin = run.transform.parent.GetComponentInChildren<SkinnedMeshRenderer>();
+            var mesh = new Mesh();
+            skin.BakeMesh(mesh, true);
+            var bounds = new Bounds(skin.transform.TransformPoint(mesh.vertices[0]), Vector3.zero);
+            foreach (var vertex in mesh.vertices) bounds.Encapsulate(skin.transform.TransformPoint(vertex));
+            Debug.Log($"Zombie toon={toon} bounds={bounds}, board={run.transform.position}, scale={skin.transform.lossyScale}");
+            UnityEngine.Object.Destroy(mesh);
+            Assert.That(bounds.size.y, Is.InRange(0.5f, 1.8f));
+            Assert.That(Vector3.Distance(bounds.center, run.transform.position), Is.LessThan(1.8f));
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                var camera = UnityEngine.Object.FindFirstObjectByType<LabCamera>().GetComponent<Camera>();
+                var target = new RenderTexture(640, 360, 24);
+                var pixels = new Texture2D(640, 360, TextureFormat.RGB24, false);
+                var previous = RenderTexture.active;
+                try
+                {
+                    target.Create();
+                    UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera,
+                        new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
+                    RenderTexture.active = target;
+                    pixels.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); pixels.Apply();
+                    string output = Path.Combine(Path.GetTempPath(), "EchoMountain-Gallery-Dec04");
+                    Directory.CreateDirectory(output);
+                    File.WriteAllBytes(Path.Combine(output, "zombie-" + toon + ".png"), pixels.EncodeToPNG());
+                }
+                finally
+                {
+                    RenderTexture.active = previous;
+                    target.Release(); UnityEngine.Object.Destroy(target); UnityEngine.Object.Destroy(pixels);
+                }
+            }
+            Time.timeScale = 1f;
+        }
+
+        [UnityTest]
+        public IEnumerator BoardPreviewRotatesAndUpdatesBothFacesWhilePaused()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("Requires a graphics device to inspect rendered preview pixels.");
+            yield return SceneManager.LoadSceneAsync(FreeRoamMap.ScenePath);
+            yield return null;
+            var run = UnityEngine.Object.FindFirstObjectByType<MountainRun>();
+            var visual = run.GetComponent<LabRiderVisual>();
+            var look = new RiderLook();
+            visual.ApplyCustomization(look);
+            Time.timeScale = 0f;
+            var preview = new BoardPreview(run.transform);
+            try
+            {
+                var front = CapturePreview(preview.Render(0f), "board-top-before");
+                yield return null;
+                look.topside = 1;
+                visual.ApplyCustomization(look);
+                var changed = CapturePreview(preview.Render(0f), "board-top-after");
+                Assert.That(PixelChanges(front, changed), Is.GreaterThan(300), "Top choice must update the preview.");
+                yield return null;
+                var back = CapturePreview(preview.Render(180f / 38f), "board-base-before");
+                Assert.That(PixelChanges(changed, back), Is.GreaterThan(300), "Rotation must show a different face while paused.");
+                yield return null;
+                look.underside = 2;
+                visual.ApplyCustomization(look);
+                var changedBack = CapturePreview(preview.Render(180f / 38f), "board-base-after");
+                Assert.That(PixelChanges(back, changedBack), Is.GreaterThan(300), "Base choice must update the preview.");
+            }
+            finally { preview.Dispose(); Time.timeScale = 1f; }
+            yield return null;
+            Assert.That(GameObject.Find("Customization board preview"), Is.Null);
+        }
+
+        private static Color32[] CapturePreview(Texture source, string name)
+        {
+            var target = (RenderTexture)source;
+            var previous = RenderTexture.active;
+            var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            try
+            {
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0); pixels.Apply();
+                string output = Path.Combine(Path.GetTempPath(), "EchoMountain-Gallery-Dec04");
+                Directory.CreateDirectory(output);
+                File.WriteAllBytes(Path.Combine(output, name + ".png"), pixels.EncodeToPNG());
+                return pixels.GetPixels32();
+            }
+            finally { RenderTexture.active = previous; UnityEngine.Object.Destroy(pixels); }
+        }
+
+        private static int PixelChanges(Color32[] first, Color32[] second)
+        {
+            int count = 0;
+            for (int i = 0; i < first.Length; i++)
+                if (Mathf.Abs(first[i].r - second[i].r) + Mathf.Abs(first[i].g - second[i].g)
+                    + Mathf.Abs(first[i].b - second[i].b) > 30) count++;
+            return count;
         }
 
         private static void AssertColor(Transform part, Color expected)

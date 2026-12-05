@@ -1,0 +1,6 @@
+For quick desktop access:
+1. Press Win + E to open File Explorer.
+2. Paste C:\EchoMountainBuilds into the address bar.
+3. Open the version’s folder.
+4. Right-click EchoMountain.exe → Show more options → Send to → Desktop (create shortcut).
+5. Rename the shortcut—for example, Echo Mountain – Close Camera.

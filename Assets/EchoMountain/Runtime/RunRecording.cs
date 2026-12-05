@@ -17,7 +17,9 @@ namespace EchoMountain.Riding
 
     public struct ReplayFrame
     {
-        public float time;
+        public float time, flipDegrees, spinDegrees;
+        public int dropInId;
+        public string mapId;
         public Vector3 position, velocity;
         public Quaternion rotation;
         public RiderVisualPose pose;
@@ -30,8 +32,8 @@ namespace EchoMountain.Riding
     public sealed class RunRecording
     {
         public const float MaximumSeconds = 180f;
-        public const float Interval = 0.05f;
-        public const int MaximumFrames = 3602;
+        public const float Interval = 1f / 30f;
+        public const int MaximumFrames = 5402;
         private readonly ReplayFrame[] frames = new ReplayFrame[MaximumFrames];
         private bool sealedClip, exceeded;
         public int Count { get; private set; }
@@ -97,6 +99,8 @@ namespace EchoMountain.Riding
             sample.time = seconds;
             sample.position = Vector3.Lerp(a.position, b.position, t);
             sample.rotation = Quaternion.Slerp(a.rotation, b.rotation, t);
+            sample.flipDegrees = Mathf.Lerp(a.flipDegrees, b.flipDegrees, t);
+            sample.spinDegrees = Mathf.Lerp(a.spinDegrees, b.spinDegrees, t);
             sample.velocity = Vector3.Lerp(a.velocity, b.velocity, t);
             sample.pose = RiderVisualPose.Lerp(a.pose, b.pose, t);
             return sample;

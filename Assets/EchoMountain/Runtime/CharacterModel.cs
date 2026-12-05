@@ -5,141 +5,163 @@ using Object = UnityEngine.Object;
 
 namespace EchoMountain.Riding
 {
-    // Pose the imported skin from the same joint targets as the original board-mounted rider.
+    // Uniform model scale and fixed-length IK preserve the pack artist's proportions.
     internal sealed class CharacterModel : IDisposable
     {
         private readonly GameObject instance;
-        private readonly Transform root;
+        private readonly Transform root, space;
         private readonly Dictionary<string, Transform> bones = new();
-        private readonly Dictionary<string, Quaternion> restRotations = new();
-        private readonly Dictionary<string, Vector3> restAxes = new();
-        private readonly Dictionary<string, Vector3> localAxes = new();
-        private readonly Dictionary<string, float> restLengths = new();
-        private readonly Dictionary<string, Vector3> restScales = new();
-        private readonly List<Material> materials = new();
-        private readonly Dictionary<Material, string> slots = new();
+        private readonly Dictionary<string, Quaternion> restRotation = new();
+        private readonly Dictionary<string, Vector3> restPosition = new();
+        private readonly Dictionary<Material, Color> materials = new();
+        private readonly float footSpread;
+        private const float AnkleHeight = 0.16f;
+        private Quaternion torsoRotation;
+        private Vector3 pelvis;
 
-        internal CharacterModel(GameObject prefab, Transform parent)
+        internal CharacterModel(GameObject prefab, Transform parent, float footSpread)
         {
             instance = Object.Instantiate(prefab, parent);
             instance.name = "Selected character";
             root = instance.transform;
+            space = parent;
+            this.footSpread = footSpread;
             root.localRotation = Quaternion.Euler(0f, 90f, 0f) * root.localRotation;
             foreach (var animator in instance.GetComponentsInChildren<Animator>()) animator.enabled = false;
-            foreach (var bone in instance.GetComponentsInChildren<Transform>()) bones.TryAdd(bone.name, bone);
             var skin = instance.GetComponentInChildren<SkinnedMeshRenderer>();
-            float height = skin.bounds.size.y;
-            root.localScale *= 1.65f / height;
-            bones["Head"].localScale *= 0.60f;
+            // Use the visible bind pose in board space. Cached skin bounds can depend on
+            // animation bounds and the current board tilt.
+            var mesh = new Mesh();
+            // Compensate the FBX renderer scale before localToWorld applies it.
+            // Without this, the imported 100x scale is counted twice.
+            skin.BakeMesh(mesh, true);
+            float bottom = float.PositiveInfinity, top = float.NegativeInfinity;
+            Matrix4x4 meshToBoard = space.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+            foreach (Vector3 vertex in mesh.vertices)
+            {
+                float y = meshToBoard.MultiplyPoint3x4(vertex).y;
+                bottom = Mathf.Min(bottom, y);
+                top = Mathf.Max(top, y);
+            }
+            Object.Destroy(mesh);
+            float height = top - bottom;
+            if (height > 0.001f && !float.IsInfinity(height)) root.localScale *= 1.65f / height;
+            foreach (var bone in instance.GetComponentsInChildren<Transform>())
+            {
+                bones.TryAdd(bone.name, bone);
+                restPosition.TryAdd(bone.name, space.InverseTransformPoint(bone.position));
+                restRotation.TryAdd(bone.name, Quaternion.Inverse(space.rotation) * bone.rotation);
+            }
             foreach (var renderer in instance.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 renderer.updateWhenOffscreen = true;
                 var palette = renderer.sharedMaterials;
                 for (int i = 0; i < palette.Length; i++)
                 {
-                    string slot = palette[i].name;
+                    Color color = palette[i].color;
                     palette[i] = new Material(Shader.Find("Universal Render Pipeline/Lit"))
-                    {
-                        name = slot,
-                        color = palette[i].color
-                    };
-                    materials.Add(palette[i]);
-                    slots.Add(palette[i], slot);
+                        { name = palette[i].name, color = color };
+                    materials.Add(palette[i], color);
                 }
                 renderer.sharedMaterials = palette;
             }
-            Remember("Body", "Abdomen");
-            Remember("Hips", "Abdomen");
-            Remember("Abdomen", "Torso");
-            Remember("Torso", "Neck");
-            Remember("Neck", "Head");
-            Remember("Head", "Head_end");
-            foreach (string side in new[] { ".L", ".R" })
-            {
-                Remember("UpperLeg" + side, "LowerLeg" + side);
-                Remember("LowerLeg" + side, "Foot" + side);
-                Remember("Foot" + side, "Foot" + side + "_end");
-                Remember("Shoulder" + side, "UpperArm" + side);
-                Remember("UpperArm" + side, "LowerArm" + side);
-                Remember("LowerArm" + side, "Fist" + side);
-                Remember("Fist" + side, "Fist" + side + "_end");
-            }
-            // Independent pose bones let each segment keep its own width while matching joint distances.
-            // The skin still uses the imported bind poses and the same bone transforms.
+            // Independent bones retain imported bind poses and their original scale.
             foreach (Transform bone in skin.bones) bone.SetParent(root, true);
-            foreach (var pair in restAxes) restScales[pair.Key] = bones[pair.Key].localScale;
         }
 
-        private void Remember(string name, string child)
+        private float Length(string from, string to) => Vector3.Distance(restPosition[from], restPosition[to]);
+        private Vector3 TorsoPoint(string name) => pelvis + torsoRotation * (restPosition[name] - restPosition["Hips"]);
+        private void Joint(string name, string child, Vector3 point, Vector3 end)
         {
-            Transform bone = bones[name];
-            restRotations[name] = Quaternion.Inverse(root.parent.rotation) * bone.rotation;
-            restAxes[name] = root.parent.InverseTransformDirection(bones[child].position - bone.position).normalized;
-            localAxes[name] = bone.InverseTransformDirection(bones[child].position - bone.position).normalized;
-            restLengths[name] = root.parent.InverseTransformVector(bones[child].position - bone.position).magnitude;
+            Quaternion rotation = Quaternion.FromToRotation(restPosition[child] - restPosition[name], end - point)
+                * restRotation[name];
+            bones[name].SetPositionAndRotation(space.TransformPoint(point), space.rotation * rotation);
         }
-
-        private void Joint(string name, Vector3 point, Vector3 end)
+        internal void Torso(Vector3 hips, Vector3 shoulder)
         {
-            Quaternion rotation = root.parent.rotation * Quaternion.FromToRotation(restAxes[name], (end - point).normalized)
-                * restRotations[name];
-            bones[name].SetPositionAndRotation(root.parent.TransformPoint(point), rotation);
-            if (name != "Head")
-            {
-                Vector3 axis = localAxes[name];
-                float ratio = (end - point).magnitude / Mathf.Max(0.001f, restLengths[name]);
-                Vector3 scale = Vector3.one + (ratio - 1f) * new Vector3(axis.x * axis.x, axis.y * axis.y, axis.z * axis.z);
-                bones[name].localScale = Vector3.Scale(restScales[name], scale);
-            }
+            float legLength = Length("UpperLeg.L", "LowerLeg.L") + Length("LowerLeg.L", "Foot.L");
+            pelvis = hips;
+            pelvis.y = AnkleHeight + legLength * Mathf.Lerp(0.52f, 0.80f, Mathf.InverseLerp(0.58f, 0.91f, hips.y));
+            torsoRotation = Quaternion.FromToRotation(Vector3.up, shoulder - hips);
+            // Lower the pelvis before posing if either planted foot would overextend its leg.
+            LimitPelvisHeight(".R", -footSpread);
+            LimitPelvisHeight(".L", footSpread);
+            foreach (string name in new[] { "Body", "Hips", "Abdomen", "Torso", "Neck", "Head" })
+                bones[name].SetPositionAndRotation(space.TransformPoint(TorsoPoint(name)),
+                    space.rotation * torsoRotation * restRotation[name]);
         }
 
-        internal void Torso(Vector3 hips, Vector3 shoulder, Vector3 head)
+        private void LimitPelvisHeight(string side, float bindingZ)
         {
-            Vector3 abdomen = Vector3.Lerp(hips, shoulder, 0.36f);
-            Vector3 chest = Vector3.Lerp(hips, shoulder, 0.72f);
-            Vector3 neck = shoulder + Vector3.up * 0.05f;
-            Joint("Body", hips + Vector3.up * 0.035f, abdomen);
-            Joint("Hips", hips, abdomen);
-            Joint("Abdomen", abdomen, chest);
-            Joint("Torso", chest, neck);
-            Joint("Neck", neck, head - Vector3.up * 0.10f);
-            Joint("Head", head - Vector3.up * 0.10f, head + Vector3.up * 0.12f);
+            string upper = "UpperLeg" + side, lower = "LowerLeg" + side, foot = "Foot" + side;
+            Vector3 hip = TorsoPoint(upper);
+            float reach = Length(upper, lower) + Length(lower, foot) - 0.002f;
+            float lateral = hip.z - bindingZ;
+            float rise = Mathf.Sqrt(Mathf.Max(0f, reach * reach - hip.x * hip.x - lateral * lateral));
+            pelvis.y = Mathf.Min(pelvis.y, AnkleHeight + rise - (hip.y - pelvis.y));
         }
 
-        internal void Limbs(int index, Vector3 hip, Vector3 knee, Vector3 ankle,
-            Vector3 shoulder, Vector3 elbow, Vector3 hand)
+        private static Vector3 Bend(Vector3 start, Vector3 end, float upper, float lower, Vector3 pole)
+        {
+            Vector3 delta = end - start;
+            float distance = Mathf.Clamp(delta.magnitude, Mathf.Abs(upper - lower) + 0.001f, upper + lower - 0.001f);
+            Vector3 direction = delta.normalized;
+            float along = (upper * upper - lower * lower + distance * distance) / (2f * distance);
+            Vector3 perpendicular = Vector3.ProjectOnPlane(pole, direction).normalized;
+            return start + direction * along + perpendicular * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
+        }
+        internal void Limbs(int index, Vector3 ankle, Vector3 elbow, Vector3 hand)
         {
             string side = index == 0 ? ".R" : ".L";
-            Joint("UpperLeg" + side, hip, knee);
-            Joint("LowerLeg" + side, knee, ankle);
-            Joint("Foot" + side, ankle - Vector3.up * 0.04f, ankle + Vector3.right * 0.18f);
-            float lateral = index == 0 ? -1f : 1f;
-            Joint("Shoulder" + side, shoulder - Vector3.forward * (lateral * 0.10f), shoulder);
-            Joint("UpperArm" + side, shoulder, elbow);
-            Vector3 handDirection = (hand - elbow).normalized;
-            Vector3 wrist = hand - handDirection * 0.06f;
-            Joint("LowerArm" + side, elbow, wrist);
-            Joint("Fist" + side, wrist, hand + handDirection * 0.02f);
+            string upperLeg = "UpperLeg" + side, lowerLeg = "LowerLeg" + side, foot = "Foot" + side;
+            Vector3 hip = TorsoPoint(upperLeg);
+            ankle.y = AnkleHeight;
+            float thigh = Length(upperLeg, lowerLeg), shin = Length(lowerLeg, foot);
+            ankle = Reach(hip, ankle, thigh, shin);
+            Vector3 knee = Bend(hip, ankle, thigh, shin, Vector3.right);
+            Joint(upperLeg, lowerLeg, hip, knee);
+            Joint(lowerLeg, foot, knee, ankle);
+            bones[foot].SetPositionAndRotation(space.TransformPoint(ankle), space.rotation * restRotation[foot]);
+
+            string clavicle = "Shoulder" + side, upperArm = "UpperArm" + side,
+                lowerArm = "LowerArm" + side, fist = "Fist" + side;
+            Vector3 collar = TorsoPoint(clavicle);
+            Vector3 shoulder = TorsoPoint(upperArm);
+            Joint(clavicle, upperArm, collar, shoulder);
+            float upper = Length(upperArm, lowerArm), lower = Length(lowerArm, fist);
+            // Relax the arms relative to the fitted shoulder, rather than reaching
+            // upward toward the diagnostic rig's taller shoulder targets.
+            if (hand.y > 0.45f)
+            {
+                float sideSign = index == 0 ? -1f : 1f;
+                hand = shoulder + new Vector3(0.13f, -(upper + lower) * 0.82f, sideSign * 0.13f)
+                    + new Vector3((hand.x - 0.28f) * 0.35f, 0f, 0f);
+                elbow = shoulder + new Vector3(0.06f, -upper * 0.8f, sideSign * 0.18f);
+            }
+            hand = Reach(shoulder, hand, upper, lower);
+            elbow = Bend(shoulder, hand, upper, lower, elbow - shoulder);
+            Joint(upperArm, lowerArm, shoulder, elbow);
+            Joint(lowerArm, fist, elbow, hand);
+            bones[fist].SetPositionAndRotation(space.TransformPoint(hand), bones[lowerArm].rotation *
+                Quaternion.Inverse(restRotation[lowerArm]) * restRotation[fist]);
         }
 
+        private static Vector3 Reach(Vector3 start, Vector3 target, float upper, float lower)
+        {
+            Vector3 delta = target - start;
+            float distance = delta.magnitude;
+            Vector3 direction = distance > 0.0001f ? delta / distance : Vector3.down;
+            return start + direction * Mathf.Clamp(distance, Mathf.Abs(upper - lower) + 0.001f, upper + lower - 0.001f);
+        }
         internal void Apply(RiderLook look)
         {
-            foreach (Material material in materials)
-            {
-                string slot = slots[material];
-                Color color = slot == "Shirt" ? RiderCustomization.Colors[look.jacket]
-                    : slot == "Pants" ? RiderCustomization.Colors[look.pants]
-                    : slot == "Skin" || slot == "Face" ? new Color(0.66f, 0.44f, 0.31f)
-                    : new Color(0.09f, 0.07f, 0.06f);
-                RiderShading.Apply(material, color, look.toon);
-            }
+            foreach (var material in materials) RiderShading.Apply(material.Key, material.Value, look.toon);
         }
-
         public void Dispose()
         {
             instance.SetActive(false);
             Object.Destroy(instance);
-            foreach (Material material in materials) Object.Destroy(material);
+            foreach (var material in materials.Keys) Object.Destroy(material);
         }
     }
 }

@@ -1,6 +1,6 @@
 ﻿{
   "name": "EchoMountain.Runtime",
   "rootNamespace": "EchoMountain",
-  "references": ["Unity.InputSystem", "Unity.Cinemachine", "Unity.Splines", "Unity.Mathematics"],
+  "references": ["Unity.InputSystem", "Unity.Cinemachine", "Unity.Splines", "Unity.Mathematics", "Unity.RenderPipelines.Universal.Runtime"],
   "autoReferenced": true
 }

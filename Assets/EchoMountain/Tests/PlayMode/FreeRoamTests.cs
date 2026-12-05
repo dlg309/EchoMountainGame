@@ -74,7 +74,7 @@ namespace EchoMountain.Tests
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(FreeRoamMap.ScenePath));
             Assert.That(roam.IsFreeRoam);
             Assert.That(roam.Phase, Is.EqualTo(MountainPhase.Riding));
-            Assert.That(roam.Replay, Is.Null);
+            Assert.That(roam.Replay, Is.Not.Null);
             Assert.That(roam.GetComponent<AccountPanel>(), Is.Null);
             Assert.That(roam.Elapsed, Is.Zero);
             AssertRidePresentation(roam, deck, finish, jacket);
@@ -248,7 +248,7 @@ namespace EchoMountain.Tests
         }
 
         [UnityTest]
-        public IEnumerator HighTraverseLinkedTurns([ValueSource(nameof(CarveSpeeds))] float speed)
+        public IEnumerator ControlledSlopeLinkedTurns([ValueSource(nameof(CarveSpeeds))] float speed)
         {
             yield return LoadBasin();
             var map = FindInBasin<FreeRoamMap>();
@@ -265,7 +265,14 @@ namespace EchoMountain.Tests
             var pad = InputSystem.AddDevice<Gamepad>();
             try
             {
-                rider.SetSpawn(map.DropIn(0).position, map.DropIn(0).rotation);
+                // Keep the measured r5 fixture fixed when player-facing drop-ins move.
+                Vector3 benchmark = new(0f, 0f, 31f);
+                benchmark.y = map.Terrain.SampleHeight(benchmark) + 0.17f;
+                Vector3 ahead = benchmark + Vector3.forward * 1.5f;
+                Vector3 behind = benchmark - Vector3.forward * 1.5f;
+                ahead.y = map.Terrain.SampleHeight(ahead);
+                behind.y = map.Terrain.SampleHeight(behind);
+                rider.SetSpawn(benchmark, Quaternion.LookRotation(ahead - behind));
                 for (int frame = 0; frame < 32; frame++) yield return null;
                 Assert.That(rider.IsGrounded);
                 Vector3 aim = Vector3.ProjectOnPlane(body.rotation * Vector3.forward, rider.ContactNormal).normalized;
@@ -274,6 +281,7 @@ namespace EchoMountain.Tests
                 int boardReversal = -1, leanReversal = -1, support = 0;
                 float cameraLag = 0f, firstTurn = 0f, peakCameraStep = 0f;
                 uint resets = rider.ResetCount;
+                var output = camera.GetComponent<Camera>();
                 for (int leg = 0; leg < 4; leg++)
                 {
                     float steer = leg % 2 == 0 ? 1f : -1f;
@@ -286,6 +294,9 @@ namespace EchoMountain.Tests
                             peakCameraStep = Mathf.Max(peakCameraStep, Vector3.Angle(previousView,
                                 Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up)));
                         if (rider.IsGrounded) support++;
+                        Vector3 boardView = output.WorldToViewportPoint(body.position);
+                        Assert.That(boardView.z, Is.GreaterThan(0f));
+                        Assert.That(boardView.y, Is.InRange(0.02f, 0.95f), "Keep the board visible during linked turns.");
                         if (leg != 1) continue;
                         if (boardReversal < 0 && body.angularVelocity.y < -0.05f) boardReversal = frame + 1;
                         if (leanReversal < 0 && visual.CapturePose().lean < -0.012f) leanReversal = frame + 1;
@@ -380,37 +391,75 @@ namespace EchoMountain.Tests
         }
 
         [UnityTest]
-        public IEnumerator HighTraversePopClearsSnowAndReturnsToRiding()
+        public IEnumerator HighTraversePopClearsSnowAndReturnsToRiding([Values(false, true)] bool frontflip)
         {
-            yield return LoadBasin();
-            var map = FindInBasin<FreeRoamMap>();
-            var run = FindInBasin<MountainRun>();
-            var rider = run.GetComponent<LabRider>();
-            var body = rider.GetComponent<Rigidbody>();
-            Vector3 start = new(0f, 0f, 113f);
-            start.y = map.Terrain.SampleHeight(start) + 0.14f;
-            Vector3 ahead = start + Vector3.forward;
-            ahead.y = map.Terrain.SampleHeight(ahead) + 0.14f;
-            body.position = start;
-            body.rotation = Quaternion.LookRotation(ahead - start);
-            body.linearVelocity = body.rotation * Vector3.forward * 13f;
-            uint resets = rider.ResetCount;
-            for (int i = 0; i < 120 && body.position.z < 130f; i++) yield return new WaitForFixedUpdate();
-            Assert.That(body.position.z, Is.GreaterThanOrEqualTo(130f));
-            Assert.That(rider.IsGrounded);
-            rider.RequestJump();
-            float maximumClearance = 0f;
-            for (int i = 0; i < 180 && rider.LandingCount == 0; i++)
+            var routing = InputSystem.settings.editorInputBehaviorInPlayMode;
+            var background = InputSystem.settings.backgroundBehavior;
+            float oldCapture = Time.captureDeltaTime;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            Time.captureDeltaTime = Time.fixedDeltaTime;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
             {
-                yield return new WaitForFixedUpdate();
-                maximumClearance = Mathf.Max(maximumClearance, body.position.y - map.Terrain.SampleHeight(body.position));
+                yield return LoadBasin();
+                var map = FindInBasin<FreeRoamMap>();
+                var run = FindInBasin<MountainRun>();
+                var rider = run.GetComponent<LabRider>();
+                var body = rider.GetComponent<Rigidbody>();
+                Vector3 start = new(0f, 0f, 113f);
+                start.y = map.Terrain.SampleHeight(start) + 0.14f;
+                Vector3 ahead = start + Vector3.forward;
+                ahead.y = map.Terrain.SampleHeight(ahead) + 0.14f;
+                body.position = start;
+                body.rotation = Quaternion.LookRotation(ahead - start);
+                body.linearVelocity = body.rotation * Vector3.forward * 13f;
+                uint resets = rider.ResetCount;
+                for (int i = 0; i < 120 && body.position.z < 130f; i++) yield return new WaitForFixedUpdate();
+                Assert.That(body.position.z, Is.GreaterThanOrEqualTo(130f));
+                Assert.That(rider.IsGrounded);
+                if (frontflip)
+                {
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                    yield return null;
+                    Assert.That(keyboard.wKey.isPressed, Is.True);
+                }
+                rider.RequestJump();
+                float maximumClearance = 0f, maxPitch = 0f;
+                for (int i = 0; i < 180 && rider.LandingCount == 0; i++)
+                {
+                    yield return null;
+                    maxPitch = Mathf.Max(maxPitch, Mathf.Abs(run.Tricks.FlipRotation));
+                    if (frontflip && maxPitch > 280f) InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    maximumClearance = Mathf.Max(maximumClearance, body.position.y - map.Terrain.SampleHeight(body.position));
+                }
+                Debug.Log($"Basin jump: flip={frontflip}, max pitch={maxPitch:F0}, clearance {maximumClearance:F2} m, landing {rider.LastLanding}, position {body.position}");
+                Assert.That(maximumClearance, Is.GreaterThan(0.85f));
+                Assert.That(rider.LandingCount, Is.EqualTo(1));
+                Assert.That(rider.LastLanding, Is.Not.EqualTo(LandingOutcome.Bail));
+                Assert.That(rider.ResetCount, Is.EqualTo(resets));
+                Assert.That(run.Phase, Is.EqualTo(MountainPhase.Riding));
+                if (frontflip)
+                {
+                    Assert.That(run.Tricks.Feedback, Does.Contain("Frontflip"));
+                    int points = run.Tricks.Points;
+                    Assert.That(points, Is.GreaterThan(0));
+                    float heading = body.rotation.eulerAngles.y;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+                    for (int i = 0; i < 25; i++) yield return null;
+                    Assert.That(Mathf.DeltaAngle(heading, body.rotation.eulerAngles.y), Is.GreaterThan(3f));
+                    Assert.That(rider.ResetCount, Is.EqualTo(resets));
+                    Assert.That(rider.LandingCount, Is.EqualTo(1));
+                    Assert.That(run.Tricks.Points, Is.EqualTo(points));
+                }
             }
-            Debug.Log($"Basin jump: clearance {maximumClearance:F2} m, landing {rider.LastLanding}, position {body.position}");
-            Assert.That(maximumClearance, Is.GreaterThan(0.85f));
-            Assert.That(rider.LandingCount, Is.EqualTo(1));
-            Assert.That(rider.LastLanding, Is.Not.EqualTo(LandingOutcome.Bail));
-            Assert.That(rider.ResetCount, Is.EqualTo(resets));
-            Assert.That(run.Phase, Is.EqualTo(MountainPhase.Riding));
+            finally
+            {
+                Time.captureDeltaTime = oldCapture;
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.editorInputBehaviorInPlayMode = routing;
+                InputSystem.settings.backgroundBehavior = background;
+            }
         }
 
         [UnityTest]
@@ -493,6 +542,53 @@ namespace EchoMountain.Tests
                 new LoadSceneParameters(LoadSceneMode.Additive));
             basin = SceneManager.GetSceneByPath(FreeRoamMap.ScenePath);
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator InvertedBasinImpactSupportsRiderAndBailsOnceWithoutFlipInput()
+        {
+            yield return LoadBasin();
+            var rider = FindInBasin<LabRider>();
+            var body = rider.GetComponent<Rigidbody>();
+            var map = FindInBasin<FreeRoamMap>();
+            for (int i = 0; i < 65; i++) yield return new WaitForFixedUpdate();
+            Assert.That(rider.IsGrounded, Is.True);
+            uint resets = rider.ResetCount;
+            int landings = rider.LandingCount;
+            body.position += 3f * Vector3.up;
+            body.rotation *= Quaternion.AngleAxis(180f, Vector3.forward);
+            body.linearVelocity = Vector3.down * 2f;
+            body.angularVelocity = Vector3.zero;
+            for (int i = 0; i < 80 && !rider.IsRecovering; i++) yield return new WaitForFixedUpdate();
+            Assert.That(rider.LastLanding, Is.EqualTo(LandingOutcome.Bail));
+            var skins = rider.transform.parent.Find("Segmented rider/Selected character").GetComponentsInChildren<SkinnedMeshRenderer>();
+            Assert.That(skins, Is.Not.Empty);
+            var baked = new Mesh();
+            float clearance = float.PositiveInfinity;
+            try
+            {
+                for (int i = 0; i < 20; i++)
+                {
+                    yield return null;
+                    foreach (var skin in skins)
+                    {
+                        skin.BakeMesh(baked, true);
+                        foreach (Vector3 vertex in baked.vertices)
+                        {
+                            Vector3 world = skin.transform.TransformPoint(vertex);
+                            float snow = map.Terrain.SampleHeight(world) + map.Terrain.transform.position.y;
+                            clearance = Mathf.Min(clearance, world.y - snow);
+                        }
+                    }
+                }
+            }
+            finally { Object.Destroy(baked); }
+            Debug.Log($"Basin inverted crash minimum visible clearance: {clearance:F3} m");
+            Assert.That(clearance, Is.GreaterThanOrEqualTo(-0.025f));
+            Assert.That(rider.LandingCount, Is.EqualTo(landings + 1));
+            Assert.That(rider.ResetCount, Is.EqualTo(resets));
+            for (int i = 0; i < 90 && rider.ResetCount == resets; i++) yield return new WaitForFixedUpdate();
+            Assert.That(rider.ResetCount, Is.EqualTo(resets + 1));
         }
 
         private T FindInBasin<T>() where T : Component

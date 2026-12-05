@@ -477,6 +477,8 @@ namespace EchoMountain.Tests
                 "A supported spin and grab landing can recover without erasing the trick.");
             Assert.That(LabLandingRules.Evaluate(0.45f, 0.1f, 8f, 5f, 8.5f, 2), Is.EqualTo(LandingOutcome.Bail));
             Assert.That(LabLandingRules.Evaluate(0.95f, 0.95f, 8f, 10f, 0.5f, 3), Is.EqualTo(LandingOutcome.Bail));
+            Assert.That(LabLandingRules.Evaluate(0.93f, 0.1f, 2f, 2f, 2f, 3), Is.EqualTo(LandingOutcome.Recover));
+            Assert.That(LabLandingRules.Evaluate(0.93f, 0.1f, 12f, 2f, 2f, 3), Is.EqualTo(LandingOutcome.Bail));
             Assert.That(LabLandingRules.Evaluate(0.95f, 0.95f, 8f, 2f, 0.5f, 0), Is.EqualTo(LandingOutcome.Bail));
             Assert.That(LabLandingRules.Evaluate(float.NaN, 0.95f, 8f, 2f, 0.5f, 3), Is.EqualTo(LandingOutcome.Bail));
         }

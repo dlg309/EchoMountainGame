@@ -14,6 +14,7 @@ namespace EchoMountain.Riding
         [SerializeField] private float rollingResistance = 0.22f;
         [SerializeField] private float quadraticDrag;
         [SerializeField] private float turnAcceleration = 2.8f;
+        [SerializeField, Min(0f)] private float carveAssistAcceleration = 2f;
         [SerializeField] private float popVelocity = 4.2f;
         [SerializeField] private float jumpBufferSeconds = 0.15f;
         [SerializeField] private float contactGraceSeconds = 0.07f;
@@ -33,15 +34,37 @@ namespace EchoMountain.Riding
         private FreeRoamRailRide railRide;
         private float spinInput;
         private bool spinEngaged;
-        private float flipInput, flipDirection, flipAngle;
+        private float flipInput, flipDirection, flipAngle, flipTarget;
         private Vector3 flipAxis;
         private Quaternion lastFlipRotation;
         private BoardGrab grabInput;
         public BoardGrab ActiveGrab => tricks?.CurrentGrab ?? BoardGrab.None;
         internal void EnableTricks(TrickScore score) => tricks = score;
-        internal void EnableFreeRoam(FreeRoamMap map) => railRide = new FreeRoamRailRide(map, body);
+        private CapsuleCollider crashCollider;
+        internal void EnableFreeRoam(FreeRoamMap map)
+        {
+            railRide = new FreeRoamRailRide(map, body);
+            if (crashCollider) return;
+            Vector3 massCenter = body.centerOfMass, inertia = body.inertiaTensor;
+            Quaternion inertiaRotation = body.inertiaTensorRotation;
+            var hull = new GameObject("Rider crash collider");
+            hull.layer = gameObject.layer;
+            hull.transform.SetParent(transform, false);
+            Vector3 scale = transform.lossyScale;
+            hull.transform.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
+            crashCollider = hull.AddComponent<CapsuleCollider>();
+            crashCollider.center = Vector3.up * 0.76f;
+            crashCollider.height = 1.65f;
+            crashCollider.radius = 0.28f;
+            crashCollider.sharedMaterial = boardMaterial;
+            crashCollider.enabled = false;
+            body.centerOfMass = massCenter;
+            body.inertiaTensorRotation = inertiaRotation;
+            body.inertiaTensor = inertia;
+        }
         private PhysicsMaterial boardMaterial;
         public bool IsGrounded => contact;
+        internal bool HasRecentSupport => Time.fixedTime - lastContact <= contactGraceSeconds;
         public float BrakeInput => brake;
         public bool UsingGamepad => controls?.LastGamepad != null && controls.LastGamepad.added && controls.LastGamepad.enabled;
         public bool IsGrinding => railRide?.IsGrinding == true;
@@ -64,6 +87,9 @@ namespace EchoMountain.Riding
         private float supportedTime;
         private float airborneTime;
         private float recoveryRemaining;
+        private float balanceRemaining;
+        internal float BalanceRecovery => Mathf.Clamp01(balanceRemaining / 0.35f);
+        private bool flipHeldSinceTakeoff;
         public bool IsRecovering => recoveryRemaining > 0f;
         private Vector3 lastAirVelocity, lastAirSpin;
         public LandingOutcome? LastLanding { get; private set; }
@@ -71,6 +97,7 @@ namespace EchoMountain.Riding
         public uint ResetCount { get; private set; }
         private Vector3 normal = Vector3.up;
         private float slip, gripForce;
+        private float carveAssistRemaining;
         private string landing = "--";
 
         private void Awake()
@@ -100,6 +127,7 @@ namespace EchoMountain.Riding
 
         private void OnDisable()
         {
+            if (crashCollider) crashCollider.enabled = false;
             railRide?.Reset();
             InputSystem.onDeviceChange -= OnDeviceChange;
             controls.Disable();
@@ -132,7 +160,7 @@ namespace EchoMountain.Riding
         private void Update()
         {
             bool toggledPause = controls.Pause.WasPressedThisFrame() && hud.isActiveAndEnabled;
-            if (toggledPause) hud.SetPaused(!hud.IsPaused);
+            if (toggledPause) hud.HandlePauseInput();
             if (toggledPause || hud.IsPaused)
             {
                 ClearInputs();
@@ -145,6 +173,7 @@ namespace EchoMountain.Riding
             {
                 spinInput = controls.Spin;
                 flipInput = controls.Flip;
+                if (Mathf.Abs(flipInput) < 0.3f) flipHeldSinceTakeoff = false;
                 grabInput = controls.Grab;
             }
             if (controls.Pop.WasPressedThisFrame()) RequestJump();
@@ -154,8 +183,20 @@ namespace EchoMountain.Riding
         private void FixedUpdate()
         {
             tricks?.Tick(Time.fixedDeltaTime);
+            balanceRemaining = Mathf.Max(0f, balanceRemaining - Time.fixedDeltaTime);
+            if (crashCollider)
+            {
+                // A requested flip uses the tucked body's existing contact envelope.
+                // Full-size support protects the enlarged rider during a crash.
+                bool tuckedFlip = flipDirection != 0f && !IsRecovering;
+                crashCollider.center = Vector3.up * (tuckedFlip ? 0.49f : 0.76f);
+                crashCollider.height = tuckedFlip ? 1.10f : 1.65f;
+                crashCollider.radius = tuckedFlip ? 0.24f : 0.28f;
+                crashCollider.enabled = IsRecovering || Vector3.Dot(body.rotation * Vector3.up, Vector3.up) < 0.6f;
+            }
             if (recoveryRemaining > 0f)
             {
+                carveAssistRemaining = 0f;
                 recoveryRemaining -= Time.fixedDeltaTime;
                 if (recoveryRemaining <= 0f) ResetRider();
                 return;
@@ -171,6 +212,7 @@ namespace EchoMountain.Riding
                 supportedTime = 0f;
                 spinEngaged = false;
                 flipDirection = 0f;
+                carveAssistRemaining = 0f;
                 lastAirVelocity = body.linearVelocity;
                 lastAirSpin = body.angularVelocity;
                 return;
@@ -259,18 +301,22 @@ namespace EchoMountain.Riding
                         if (Vector3.Dot(heading, body.linearVelocity) < -0.8f) heading = -heading;
                         flipAxis = Vector3.Cross(Vector3.up, heading).normalized;
                         flipDirection = Mathf.Sign(flipInput);
+                        flipHeldSinceTakeoff = true;
                         flipAngle = 0f;
+                        flipTarget = 2f * Mathf.PI;
                         lastFlipRotation = body.rotation;
                     }
                     tricks.SampleAir(body.rotation.eulerAngles.y, grabInput, Time.fixedDeltaTime,
-                        trackSpin: flipDirection == 0f);
+                        trackSpin: flipDirection == 0f || Mathf.Abs(spinInput) > 0.05f);
                     spinEngaged |= Mathf.Abs(spinInput) > 0.05f;
                     if (flipDirection != 0f)
                     {
                         TrackFlip();
-                        float remaining = 2f * Mathf.PI - flipAngle * flipDirection;
+                        if (Mathf.Abs(flipInput) >= 0.55f && flipAngle * flipDirection >= flipTarget - 0.02f)
+                            flipTarget += 2f * Mathf.PI;
+                        float remaining = flipTarget - flipAngle * flipDirection;
                         float rate = flipDirection * Mathf.Clamp(remaining * 20f, -4f, 15f);
-                        Vector3 target = flipAxis * rate;
+                        Vector3 target = flipAxis * rate + Vector3.up * (spinInput * 9.2f);
                         body.AddTorque(Vector3.ClampMagnitude((target - body.angularVelocity) * 26f, 270f),
                             ForceMode.Acceleration);
                     }
@@ -308,6 +354,19 @@ namespace EchoMountain.Riding
                 body.AddForce(-forward * Mathf.Sign(forwardSpeed) * resistance, ForceMode.Acceleration);
                 // Unload the old edge quickly before building pressure on the opposite edge.
                 bool changingEdges = smoothedSteer * steer < 0f;
+                // Give linked, aligned turns a small push at low speed. Renew the
+                // push only after loading the opposite edge.
+                if (brake > 0.05f || Mathf.Abs(steer) < 0.25f || stanceAlignment < 0.85f || speed >= 5.5f)
+                    carveAssistRemaining = 0f;
+                else if (supportedTime >= 0.2f && changingEdges && Mathf.Abs(smoothedSteer) >= 0.45f
+                    && Mathf.Abs(steer) >= 0.55f && speed >= 1f)
+                    carveAssistRemaining = 0.24f;
+                if (carveAssistRemaining > 0f)
+                {
+                    carveAssistRemaining = Mathf.Max(0f, carveAssistRemaining - Time.fixedDeltaTime);
+                    float assist = carveAssistAcceleration * (1f - Mathf.InverseLerp(3.5f, 5.5f, speed));
+                    body.AddForce(travel.normalized * assist, ForceMode.Acceleration);
+                }
                 float steerGoal = changingEdges ? 0f : steer;
                 float edgeRate = changingEdges ? 20f : 11f;
                 smoothedSteer = Mathf.MoveTowards(smoothedSteer, steerGoal, edgeRate * Time.fixedDeltaTime);
@@ -325,6 +384,7 @@ namespace EchoMountain.Riding
             {
                 slip = 0f;
                 smoothedSteer = 0f;
+                carveAssistRemaining = 0f;
             }
             if (bufferedJump > 0f && Time.fixedTime - lastContact <= contactGraceSeconds)
             {
@@ -338,16 +398,18 @@ namespace EchoMountain.Riding
         private void OnCollisionEnter(Collision collision)
         {
             railRide?.ObserveContact(collision);
-            if (flipDirection == 0f || contact || !landingArmed || airborneTime < 0.12f) return;
+            if (contact || !landingArmed || airborneTime < 0.12f || railRide?.IsParkSurface(collision.collider) == true) return;
+            // At a seam the manifold can contain both an edge normal and a supporting face.
+            // Prefer the face most aligned with the sole.
+            float bestAlignment = float.NegativeInfinity;
             for (int i = 0; i < collision.contactCount; i++)
             {
                 Vector3 supportNormal = collision.GetContact(i).normal;
-                if (supportNormal.y <= 0.35f || Vector3.Dot(body.rotation * Vector3.up, supportNormal) >= 0.6f)
-                    continue;
-                // A nose-first or inverted impact can occur before the sole probes point at the snow.
-                FinishLanding(LandingOutcome.Bail);
-                return;
+                if (supportNormal.y > 0.35f)
+                    bestAlignment = Mathf.Max(bestAlignment, Vector3.Dot(body.rotation * Vector3.up, supportNormal));
             }
+            if (!float.IsNegativeInfinity(bestAlignment) && bestAlignment < 0.6f)
+                FinishLanding(LandingOutcome.Bail);
         }
 
         private void OnCollisionStay(Collision collision) => railRide?.ObserveContact(collision);
@@ -357,6 +419,11 @@ namespace EchoMountain.Riding
             LastLanding = outcome;
             LandingCount++;
             if (outcome == LandingOutcome.Bail) recoveryRemaining = 1.25f;
+            if (outcome == LandingOutcome.Recover)
+            {
+                balanceRemaining = 0.35f;
+                body.AddForce(-0.06f * Vector3.ProjectOnPlane(body.linearVelocity, normal), ForceMode.VelocityChange);
+            }
             landingArmed = false;
             landing = outcome.ToString();
             tricks?.Land(body.rotation.eulerAngles.y, outcome);
@@ -378,6 +445,11 @@ namespace EchoMountain.Riding
             if (boardMaterial) Destroy(boardMaterial);
         }
 
+        public void SetResetPoint(Vector3 position, Quaternion rotation)
+        {
+            spawnPosition = position; spawnRotation = rotation;
+        }
+
         public void SetSpawn(Vector3 position, Quaternion rotation)
         {
             spawnPosition = position;
@@ -393,7 +465,11 @@ namespace EchoMountain.Riding
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             bufferedJump = 0f;
+            carveAssistRemaining = 0f;
             recoveryRemaining = 0f;
+            balanceRemaining = 0f;
+            flipHeldSinceTakeoff = false;
+            if (crashCollider) crashCollider.enabled = false;
             lastContact = float.NegativeInfinity;
             contact = wasContact = landingArmed = false;
             ActiveSurface = null;

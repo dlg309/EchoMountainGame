@@ -24,7 +24,6 @@ namespace EchoMountain.Riding
         private CinemachineCamera virtualCamera;
         private Transform travelTarget, aimTarget;
         private Camera outputCamera;
-        private float defaultFov;
         public bool UsingCinemachine => useCinemachine;
         public bool Follows(Transform value) => target == value;
 
@@ -55,7 +54,6 @@ namespace EchoMountain.Riding
         private void Awake()
         {
             outputCamera = GetComponent<Camera>();
-            if (outputCamera) defaultFov = outputCamera.fieldOfView;
         }
 
         private void OnDestroy()
@@ -127,7 +125,7 @@ namespace EchoMountain.Riding
 
             Vector3 direction = Quaternion.Euler(0f, heading, 0f) * Vector3.forward;
             Vector3 position = snap ? trackingPosition : target.position;
-            Vector3 desired = position - direction * followDistance + Vector3.up * followHeight;
+            Vector3 desired = position - direction * (followDistance + GameSettings.Distance - 2.6f) + Vector3.up * followHeight;
             Vector3 candidate = snap ? desired : Vector3.Lerp(transform.position, desired, damping);
             // Constrain after damping: new obstacles must pull the view in immediately.
             // Moving back out remains damped, avoiding a sudden zoom when a tree clears.
@@ -135,14 +133,18 @@ namespace EchoMountain.Riding
             float lookAhead = Mathf.Lerp(3.5f, 8f, Mathf.InverseLerp(2f, 22f, lookSpeed));
             float lead = Mathf.Clamp(Mathf.DeltaAngle(heading, lookHeading) * 1.6f, -10f, 10f);
             Vector3 lookDirection = Quaternion.Euler(0f, lookHeading + lead, 0f) * Vector3.forward;
-            transform.LookAt(position + lookDirection * lookAhead + Vector3.up * 0.2f, Vector3.up);
+            // Keep the board in the lower part of the view as the aim moves down the run.
+            float aimHeight = Mathf.Lerp(0.2f, -0.25f, Mathf.InverseLerp(2f, 22f, lookSpeed));
+            Vector3 aim = position + lookDirection * lookAhead + Vector3.up * aimHeight;
+            transform.LookAt(aim, Vector3.up);
             if (useCinemachine)
             {
                 if (!virtualCamera) CreateCinemachine();
                 travelTarget.SetPositionAndRotation(position, Quaternion.Euler(0f, heading, 0f));
-                aimTarget.position = position + lookDirection * lookAhead + Vector3.up * 0.2f;
+                aimTarget.position = aim;
                 if (snap) virtualCamera.PreviousStateIsValid = false;
                 // The existing output camera owns obstruction and reset. Evaluate a single CM pipeline manually.
+                virtualCamera.GetComponent<CinemachineFollow>().FollowOffset = new Vector3(0f, followHeight, -(followDistance + GameSettings.Distance - 2.6f));
                 virtualCamera.InternalUpdateCameraState(Vector3.up, snap ? -1f : trackingDeltaTime);
                 transform.position = ResolveObstruction(position + Vector3.up * 0.9f,
                     virtualCamera.State.GetFinalPosition());
@@ -150,8 +152,9 @@ namespace EchoMountain.Riding
             }
             if (outputCamera)
             {
-                float fov = useCinemachine ? Mathf.Lerp(defaultFov, defaultFov + 8f,
-                    Mathf.InverseLerp(4f, 25f, lookSpeed)) : defaultFov;
+                float baseFov = GameSettings.Fov;
+                float fov = useCinemachine ? Mathf.Lerp(baseFov, baseFov + 8f,
+                    Mathf.InverseLerp(4f, 25f, lookSpeed)) : baseFov;
                 outputCamera.fieldOfView = snap ? fov : Mathf.Lerp(outputCamera.fieldOfView, fov, damping);
             }
         }

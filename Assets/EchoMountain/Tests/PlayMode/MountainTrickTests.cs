@@ -15,7 +15,7 @@ namespace EchoMountain.Tests
     {
         private Scene loaded;
         private static readonly int[] Spins = { 180, 360 };
-        private static readonly string[] Flips = { "Frontflip", "Backflip", "Late flip" };
+        private static readonly string[] Flips = { "Frontflip", "Backflip", "Late flip", "Downhill frontflip" };
 
         [UnityTearDown]
         public IEnumerator UnloadCourse()
@@ -151,7 +151,9 @@ namespace EchoMountain.Tests
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var pad = InputSystem.AddDevice<Gamepad>();
             var flat = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            flat.transform.SetPositionAndRotation(new Vector3(9f, 160f, 185f), Quaternion.identity);
+            Quaternion slope = trick == "Downhill frontflip" ? Quaternion.Euler(8f, 0f, 0f) : Quaternion.identity;
+            Vector3 start = new(9f, 160f, 180f);
+            flat.transform.SetPositionAndRotation(start + slope * (5f * Vector3.forward), slope);
             flat.transform.localScale = new Vector3(20f, 1f, 40f);
             try
             {
@@ -163,10 +165,10 @@ namespace EchoMountain.Tests
                 var run = board.GetComponent<MountainRun>();
                 var body = board.GetComponent<Rigidbody>();
                 run.StartPractice();
-                rider.SetSpawn(new Vector3(9f, 160.63f, 180f), Quaternion.identity);
+                rider.SetSpawn(start + slope * (0.63f * Vector3.up), slope);
                 for (int frame = 0; frame < 42; frame++) yield return null;
                 Assert.That(rider.IsGrounded, Is.True);
-                body.linearVelocity = Vector3.forward * 4f;
+                body.linearVelocity = slope * (Vector3.forward * 4f);
 
                 bool late = trick == "Late flip";
                 bool back = trick == "Backflip";
@@ -183,6 +185,11 @@ namespace EchoMountain.Tests
                     if (rider.LandingCount != 0) break;
                     Assert.That(run.Tricks.Points, Is.Zero);
                     float measured = run.Tricks.FlipRotation;
+                    if (!late && Mathf.Abs(measured) > 280f)
+                    {
+                        InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                        InputSystem.QueueStateEvent(pad, new GamepadState());
+                    }
                     if (Mathf.Abs(measured) > Mathf.Abs(rotation)) rotation = measured;
                 }
                 Debug.Log($"PlayMode {trick}: measured pitch={rotation:F1}°, landing={rider.LastLanding}, score={run.Tricks.Points}");
@@ -198,7 +205,19 @@ namespace EchoMountain.Tests
                     Assert.That(rotation * (back ? -1f : 1f), Is.InRange(335f, 375f));
                     Assert.That(rider.LastLanding, Is.EqualTo(LandingOutcome.Clean));
                     Assert.That(run.Tricks.Points, Is.EqualTo(300));
-                    Assert.That(run.Tricks.Feedback, Does.Contain(trick));
+                    Assert.That(run.Tricks.Feedback, Does.Contain(back ? "Backflip" : "Frontflip"));
+
+                    Vector3 originalHeading = body.rotation * Vector3.forward;
+                    if (back)
+                        InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = Vector2.right });
+                    else
+                        InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+                    for (int frame = 0; frame < 24; frame++) yield return null;
+                    Assert.That(rider.IsGrounded, Is.True, "Steering after a clean flip should keep snow contact.");
+                    Assert.That(Vector3.SignedAngle(originalHeading, body.rotation * Vector3.forward, Vector3.up),
+                        Is.GreaterThan(4f), "Right steer must reach the board after touchdown.");
+                    Assert.That(rider.LandingCount, Is.EqualTo(1));
+                    Assert.That(run.Tricks.Points, Is.EqualTo(300));
                 }
             }
             finally

@@ -9,13 +9,11 @@ namespace EchoMountain.Riding
     {
         private LabRider rider;
         private MountainRun run;
-        private GUIStyle title, text, large, small, button;
-        private readonly Color panel = new Color(0.025f, 0.065f, 0.10f, 0.96f);
-        private static readonly Color RidePanelTint = new(0.025f, 0.065f, 0.10f, 0.15f);
-        private readonly Color accent = new Color(0.40f, 0.87f, 0.93f, 1f);
-        private readonly Color ink = new Color(0.90f, 0.96f, 0.98f, 1f);
-        private readonly Color muted = new Color(0.67f, 0.78f, 0.82f, 1f);
-        private readonly Color orange = new Color(1f, 0.57f, 0.20f, 1f);
+        private GUIStyle title, text, large, small, button, keycap, selectedButton;
+        private readonly Color accent = MountainUiTheme.Accent;
+        private readonly Color ink = MountainUiTheme.Ink;
+        private readonly Color muted = MountainUiTheme.Muted;
+        private readonly Color orange = MountainUiTheme.Amber;
 
         private float resumeTimeScale;
         private string pauseReason = "";
@@ -35,7 +33,7 @@ namespace EchoMountain.Riding
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (!IsPaused || ShowCustomization || !run || !run.IsFreeRoam || keyboard == null) return;
+            if (!IsPaused || ShowCustomization || (run && run.ShowSettings) || !run || !run.IsFreeRoam || run.BootMenuVisible || keyboard == null) return;
 
             for (int index = 0; index < Mathf.Min(run.DropInCount, 9); index++)
             {
@@ -57,11 +55,20 @@ namespace EchoMountain.Riding
             if (IsPaused) pauseReason = reason;
         }
 
+        internal void HandlePauseInput()
+        {
+            if (run && run.ShowSettings) { run.ShowSettings = false; GameSettings.Save(); }
+            else if (ShowCustomization)
+                ShowCustomization = false;
+            else if (!run || !run.BootMenuVisible)
+                SetPaused(!IsPaused);
+        }
+
         internal void SetPaused(bool paused)
         {
             if (paused == IsPaused || (paused && Time.timeScale <= 0f)) return;
             IsPaused = paused;
-            if (!paused) ShowCustomization = false;
+            if (!paused) { ShowCustomization = false; if (run) run.ShowSettings = false; }
             pauseReason = "";
             if (paused)
             {
@@ -82,7 +89,9 @@ namespace EchoMountain.Riding
             large = NewStyle(34, FontStyle.Bold, ink);
             small = NewStyle(12, FontStyle.Normal, muted);
             small.wordWrap = true;
-            button = new GUIStyle(GUI.skin.button) { fontSize = 17, fontStyle = FontStyle.Bold };
+            keycap = NewStyle(12, FontStyle.Bold, accent);
+            button = GameSettings.MenuButton(); button.richText = true;
+            selectedButton = new GUIStyle(button); selectedButton.normal = button.onNormal;
         }
 
         private static GUIStyle NewStyle(int size, FontStyle weight, Color color)
@@ -94,30 +103,47 @@ namespace EchoMountain.Riding
 
         private void OnGUI()
         {
-            if (!rider) return;
+            if (!rider || ShowCustomization || (run && run.ShowSettings) || (run && run.BootMenuVisible)) return;
             SetupStyles();
             Matrix4x4 previousMatrix = GUI.matrix;
             Color previousColor = GUI.color;
-            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1280f, Screen.height / 720f), 0.65f, 1.4f);
+            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             float width = Screen.width / scale;
             float height = Screen.height / scale;
+            // Leave room for window chrome/desktop overlap as well as the normal panel inset.
+            float bottomHudHeight = height - 44f;
 
-            float trickOffset = ShowTricks ? 70f : 0f;
-            float controlTop = height - 176f - trickOffset;
-            DrawRidePanel(new Rect(18f, controlTop, ShowTricks ? 332f : 272f, 162f + trickOffset));
-            RideLabel(new Rect(34f, controlTop + 9f, 240f, 22f), "RIDE CONTROLS", title);
+            if (IsPaused)
+            {
+                DrawPauseMenu(width, height);
+                GUI.color = previousColor;
+                GUI.matrix = previousMatrix;
+                return;
+            }
             bool pad = rider.UsingGamepad;
-            RideLabel(new Rect(34f, controlTop + 34f, 240f, 24f), pad ? "LEFT STICK    Steer" : "A / D     Steer", text);
-            RideLabel(new Rect(34f, controlTop + 57f, 240f, 24f), pad ? "LEFT TRIGGER    Brake" : "S             Brake", text);
-            RideLabel(new Rect(34f, controlTop + 80f, 240f, 24f), pad ? "SOUTH / A    Pop" : "SPACE   Pop", text);
-            RideLabel(new Rect(34f, controlTop + 103f, 240f, 24f), pad ? "EAST / B    Reset" : "R             Reset", text);
-            RideLabel(new Rect(34f, controlTop + 126f, 240f, 24f), pad ? "START    Pause" : "ESC         Pause", text);
+            int rows = ShowTricks ? 8 : 5;
+            float controlTop = bottomHudHeight - (rows * 23f + 49f);
+            DrawRidePanel(new Rect(18f, controlTop, pad ? 370f : 284f, rows * 23f + 31f));
+            RideLabel(new Rect(32f, controlTop + 8f, 270f, 22f), "RIDE CONTROLS", title);
+            Control(0, pad ? "L STICK" : "A / D", "Steer");
+            Control(1, pad ? "LT" : "S", "Brake");
+            Control(2, pad ? "A" : "SPACE", "Pop");
+            Control(3, pad ? "B" : "R", "Reset");
+            Control(4, pad ? "START" : "ESC", "Pause");
             if (ShowTricks)
             {
-                RideLabel(new Rect(34f, controlTop + 149f, 300f, 24f), pad ? "RIGHT STICK LEFT / RIGHT    Spin" : "Z / C       Spin in the air", text);
-                RideLabel(new Rect(34f, controlTop + 172f, 300f, 24f), pad ? "RIGHT STICK UP / DOWN    Flip" : "W / X      Frontflip / Backflip", text);
-                RideLabel(new Rect(34f, controlTop + 195f, 240f, 24f), pad ? "RB / LB    Indy / Melon" : "Q / E      Indy / Melon", text);
+                Control(5, pad ? "R STICK L/R" : "Z / C", "Spin in the air");
+                Control(6, pad ? "R STICK U/D" : "W / X", "Frontflip / Backflip");
+                Control(7, pad ? "RB / LB" : "Q / E", "Indy / Melon");
+            }
+            void Control(int row, string key, string action)
+            {
+                float keyWidth = pad ? 112f : 64f;
+                float y = controlTop + 34f + row * 23f;
+                DrawRidePanel(new Rect(32f, y, keyWidth, 20f));
+                RideLabel(new Rect(37f, y - 1f, keyWidth, 22f), key, keycap);
+                RideLabel(new Rect(44f + keyWidth, y - 2f, 215f, 24f), action, text);
             }
 
             if (ShowDiagnostics)
@@ -133,92 +159,46 @@ namespace EchoMountain.Riding
                 RideLabel(new Rect(right + 16f, 171f, 220f, 22f), $"LANDING     {rider.LandingText}", small);
             }
 
-            float gaugeX = width - 270f;
-            float gaugeY = height - 184f;
-            DrawRidePanel(new Rect(gaugeX, gaugeY, 252f, 166f));
-            RideLabel(new Rect(gaugeX + 16f, gaugeY + 9f, 220f, 20f), "SPEED", title);
-            Vector2 centre = new Vector2(gaugeX + 126f, gaugeY + 114f);
-            for (int i = 0; i <= 10; i++)
-            {
-                float angle = Mathf.PI - Mathf.PI * i / 10f;
-                var direction = new Vector2(Mathf.Cos(angle), -Mathf.Sin(angle));
-                DrawLine(centre + direction * 57f, centre + direction * (i % 5 == 0 ? 68f : 64f), 2f, muted);
-            }
-            float needleAngle = Mathf.PI - Mathf.PI * Mathf.Clamp01(rider.SpeedKmh / 120f);
-            var needleDirection = new Vector2(Mathf.Cos(needleAngle), -Mathf.Sin(needleAngle));
-            DrawLine(centre, centre + needleDirection * 51f, 3f, orange);
-            RideLabel(new Rect(gaugeX + 85f, gaugeY + 117f, 110f, 42f), $"{rider.SpeedKmh:F0}", large);
-            RideLabel(new Rect(gaugeX + 154f, gaugeY + 133f, 55f, 20f), "km/h", small);
-
-            if (IsPaused && !ShowCustomization)
-            {
-                float x = (width - 440f) * 0.5f;
-                bool isFreeRoam = run && run.IsFreeRoam;
-                float panelHeight = isFreeRoam ? 329f + 40f * run.DropInCount : run ? 256f : 204f;
-                float y = (height - panelHeight) * 0.5f;
-                DrawPanel(new Rect(x, y, 440f, panelHeight));
-                GUI.Label(new Rect(x + 20f, y + 12f, 400f, 28f), "ECHO MOUNTAIN   /   PAUSED", title);
-                GUI.Label(new Rect(x + 20f, y + 43f, 400f, 40f), pauseReason, small);
-                if (GUI.Button(new Rect(x + 20f, y + 91f, 400f, 36f), "Resume", button))
-                    SetPaused(false);
-                if (GUI.Button(new Rect(x + 20f, y + 137f, 400f, 36f),
-                    isFreeRoam ? "Reset to Drop-in" : run ? "Restart Run" : "Reset run", button))
-                {
-                    SetPaused(false);
-                    if (run) run.RestartRun();
-                    else rider.ResetRider();
-                }
-                if (isFreeRoam)
-                {
-                    if (GUI.Button(new Rect(x + 20f, y + 183f, 400f, 36f), "Quit to Desktop", button))
-                        Application.Quit();
-                }
-                else if (run && GUI.Button(new Rect(x + 20f, y + 183f, 400f, 36f), "Return to Main Menu", button))
-                {
-                    SetPaused(false);
-                    run.ShowStart();
-                }
-                if (isFreeRoam)
-                {
-                    if (GUI.Button(new Rect(x + 20f, y + 227f, 400f, 36f), "Character and presentation", button))
-                        ShowCustomization = true;
-                    GUI.Label(new Rect(x + 20f, y + 273f, 400f, 22f), "CHANGE DROP-IN", title);
-                    for (int i = 0; i < run.DropInCount; i++)
-                    {
-                        string label = i < 9 ? $"{i + 1}   {run.DropInName(i)}" : run.DropInName(i);
-                        if (GUI.Button(new Rect(x + 20f, y + 299f + 40f * i, 400f, 34f), label, button))
-                            SelectDropIn(i);
-                    }
-                }
-            }
+            CornerSpeedometer.Draw(width, bottomHudHeight, DisplaySpeed(rider.SpeedKmh));
 
             GUI.color = previousColor;
             GUI.matrix = previousMatrix;
         }
 
-        private void DrawPanel(Rect rect)
+        private void DrawPauseMenu(float width, float height)
         {
-            GUI.color = panel;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = accent;
-            GUI.DrawTexture(new Rect(rect.x, rect.y, 3f, rect.height), Texture2D.whiteTexture);
-            GUI.color = Color.white;
+            bool roam = run && run.IsFreeRoam;
+            float panelHeight = roam ? 375f + 36f * run.DropInCount : 350f;
+            float x = (width - 440f) * 0.5f, y = (height - panelHeight) * 0.5f;
+            MountainUiTheme.Backdrop(width, height, true);
+            DrawPanel(new Rect(x, y, 440f, panelHeight));
+            GUI.Label(new Rect(x + 20f, y + 12f, 400f, 28f), GameSettings.T("ECHO MOUNTAIN / PAUSED", "ECHO MOUNTAIN / PAUSA"), title);
+            GUI.Label(new Rect(x + 20f, y + 43f, 400f, 40f), string.IsNullOrEmpty(pauseReason) ? "M: set marker / T: retry / Delete: clear" : pauseReason, small);
+            if (GUI.Button(new Rect(x + 20f, y + 86f, 400f, 36f), GameSettings.T("Resume", "Continuar"), selectedButton)) SetPaused(false);
+            if (GUI.Button(new Rect(x + 20f, y + 130f, 400f, 36f), GameSettings.T("Reset to Drop-in", "Reiniciar descenso"), button))
+            { SetPaused(false); if (run) run.RestartRun(); else rider.ResetRider(); }
+            if (run && GUI.Button(new Rect(x + 20f, y + 174f, 400f, 36f), GameSettings.T("Return to Main Menu", "Men? principal"), button)) run.ShowStart();
+            if (run && GUI.Button(new Rect(x + 20f, y + 218f, 400f, 36f), GameSettings.T("Settings", "Ajustes"), button)) run.ShowSettings = true;
+            if (roam)
+            {
+                if (GUI.Button(new Rect(x + 20f, y + 262f, 400f, 36f), GameSettings.T("Character gallery", "Galer?a de personajes"), button)) ShowCustomization = true;
+                GUI.Label(new Rect(x + 20f, y + 312f, 400f, 22f), GameSettings.T("CHANGE DROP-IN", "CAMBIAR SALIDA"), title);
+                for (int i = 0; i < run.DropInCount; i++)
+                    if (GUI.Button(new Rect(x + 20f, y + 342f + i * 36f, 400f, 32f), $"<color=#38D6E6>{i + 1}</color>   {run.DropInName(i)}", run.SelectedDropIn == i ? selectedButton : button)) SelectDropIn(i);
+            }
         }
 
-        internal static void DrawRidePanel(Rect rect)
-        {
-            if (Event.current.type != EventType.Repaint) return;
-            Color previous = GUI.color;
-            GUI.color = RidePanelTint;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = previous;
-        }
+        private void DrawPanel(Rect rect) => MountainUiTheme.Glass(rect, true);
+
+        public static float DisplaySpeed(float actualKmh) => Mathf.Max(0f, actualKmh) * 0.5f;
+
+        internal static void DrawRidePanel(Rect rect) => MountainUiTheme.Glass(rect, true);
 
         internal static void RideLabel(Rect rect, string value, GUIStyle style)
         {
             if (Event.current.type != EventType.Repaint) return;
             Color previous = GUI.contentColor;
-            GUI.contentColor = Color.black;
+            GUI.contentColor = MountainUiTheme.Canvas;
             for (int offset = -1; offset <= 1; offset += 2)
             {
                 GUI.Label(new Rect(rect.x + offset, rect.y, rect.width, rect.height), value, style);
@@ -228,19 +208,5 @@ namespace EchoMountain.Riding
             GUI.Label(rect, value, style);
         }
 
-        private static void DrawLine(Vector2 start, Vector2 end, float thickness, Color color)
-        {
-            Matrix4x4 matrix = GUI.matrix;
-            Color old = GUI.color;
-            Vector2 direction = end - start;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg, start);
-            GUI.color = Color.black;
-            GUI.DrawTexture(new Rect(start.x - 1f, start.y - thickness * 0.5f - 1f,
-                direction.magnitude + 2f, thickness + 2f), Texture2D.whiteTexture);
-            GUI.color = color;
-            GUI.DrawTexture(new Rect(start.x, start.y - thickness * 0.5f, direction.magnitude, thickness), Texture2D.whiteTexture);
-            GUI.matrix = matrix;
-            GUI.color = old;
-        }
     }
 }

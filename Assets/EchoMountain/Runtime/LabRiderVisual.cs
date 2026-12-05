@@ -38,7 +38,7 @@ namespace EchoMountain.Riding
 
         public RiderVisualPose CapturePose() => new()
         {
-            edge = replaying ? replayEdge : rider.SteerInput, hipHeight = hipHeight,
+            edge = replaying ? replayEdge : rider.AppliedSteer, hipHeight = hipHeight,
             lean = lean, tuck = tuck, brakeShift = brakeShift, indy = grabBlend[0], melon = grabBlend[1]
         };
 
@@ -108,24 +108,25 @@ namespace EchoMountain.Riding
         public void ApplyCustomization(RiderLook look)
         {
             if (!RiderCustomization.Valid(look) || fabric == null) return;
-            if (SelectedCharacter != look.character)
+            if (character == null || SelectedCharacter != look.character)
             {
-                GameObject prefab = look.character == 0 ? null : Resources.Load<GameObject>("Characters/" + look.character);
+                GameObject prefab = Resources.Load<GameObject>("Characters/" + look.character);
                 character?.Dispose();
-                character = prefab ? new CharacterModel(prefab, rig) : null;
+                character = prefab ? new CharacterModel(prefab, rig, FootSpread) : null;
                 SelectedCharacter = character != null ? look.character : 0;
                 foreach (var part in new[] { jacket, thighs[0], thighs[1], shins[0], shins[1],
                     sleeves[0], sleeves[1], forearms[0], forearms[1], gloves[0], gloves[1] })
                     part.GetComponent<Renderer>().enabled = character == null;
-                helmet.localScale = character == null ? new Vector3(0.25f, 0.27f, 0.26f)
-                    : new Vector3(0.34f, 0.34f, 0.34f);
+                foreach (var renderer in helmet.GetComponentsInChildren<Renderer>()) renderer.enabled = character == null;
+                foreach (string boot in new[] { "Rear boot", "Front boot" })
+                    rig.Find(boot).GetComponent<Renderer>().enabled = character == null;
             }
             RiderShading.Apply(fabric, RiderCustomization.Colors[look.jacket], look.toon);
             RiderShading.Apply(trousers, RiderCustomization.Colors[look.pants], look.toon);
             RiderShading.Apply(shell, RiderCustomization.Colors[look.helmet], look.toon);
             RiderShading.Apply(visor, RiderCustomization.Colors[look.goggles], look.toon);
             character?.Apply(look);
-            bindings.color = RiderCustomization.DeckAccents[look.topside];
+            bindings.color = RiderCustomization.DeckAccents[look.bindings];
             if (graphicDeck)
             {
                 Paint(topTexture, look.topside);
@@ -214,16 +215,21 @@ namespace EchoMountain.Riding
             // The twin-tip deck's center surface is 0.156 m below the diagnostic board's top.
             Vector3 deckOffset = twinTipDeck ? -transform.up * 0.156f : Vector3.zero;
             rig.SetPositionAndRotation(transform.position + deckOffset, transform.rotation);
-            float edge = replaying ? replayEdge : rider.SteerInput;
+            float edge = replaying ? replayEdge : rider.AppliedSteer;
             if (!replaying)
             {
+                // Keep the ride pose across brief support gaps on uneven snow.
+                // A deliberate pop clears the contact grace immediately.
+                bool ridingPose = rider.IsGrounded || rider.HasRecentSupport;
                 brakeShift = Mathf.Lerp(brakeShift, BrakeShiftTarget(), blend);
                 float targetHeight = rider.IsRecovering ? 0.59f : rider.IsGrinding ? 0.70f
-                    : rider.IsGrounded ? 0.91f - 0.12f * Mathf.Abs(edge) - 0.13f * Mathf.Abs(brakeShift) : 0.76f;
+                    : ridingPose ? 0.91f - 0.12f * Mathf.Abs(edge) - 0.13f * Mathf.Abs(brakeShift) : 0.76f;
                 if (rider.ActiveGrab != BoardGrab.None) targetHeight = Mathf.Min(targetHeight, 0.58f);
+                targetHeight -= 0.16f * rider.BalanceRecovery;
                 hipHeight = Mathf.Lerp(hipHeight, targetHeight, blend);
-                lean = Mathf.Lerp(lean, rider.LeanInput * 0.22f, leanBlend);
-                tuck = Mathf.Lerp(tuck, rider.IsGrounded ? 0f : 1f, blend);
+                if (rider.IsGrounded || !ridingPose)
+                    lean = Mathf.Lerp(lean, rider.LeanInput * 0.22f, leanBlend);
+                tuck = Mathf.Lerp(tuck, ridingPose || rider.IsRecovering ? 0f : 1f, blend);
             }
 
             float turnLean = lean * (1f - Mathf.Abs(brakeShift));
@@ -232,7 +238,7 @@ namespace EchoMountain.Riding
             SetSegment(jacket, hips, shoulder, 0.32f, 0.48f, 0.16f);
             helmet.localPosition = shoulder + new Vector3(0.035f + lean * 0.14f, 0.22f, 0f);
             helmet.localRotation = Quaternion.Euler(0f, -42f - edge * 16f, 0f);
-            character?.Torso(hips, shoulder, helmet.localPosition);
+            character?.Torso(hips, shoulder);
 
             for (int i = 0; i < 2; i++)
             {
@@ -258,7 +264,7 @@ namespace EchoMountain.Riding
                 SetSegment(sleeves[i], upper, elbow, 0.15f, 0.15f, 0.08f);
                 SetSegment(forearms[i], elbow, hand, 0.13f, 0.13f, 0.08f);
                 gloves[i].localPosition = hand;
-                character?.Limbs(i, hip, knee, ankle, upper, elbow, hand);
+                character?.Limbs(i, ankle, elbow, hand);
             }
         }
 

@@ -6,7 +6,7 @@ namespace EchoMountain.Riding
     [RequireComponent(typeof(MountainRun))]
     public sealed class MountainReplay : MonoBehaviour
     {
-        public RunRecording Clip { get; } = new();
+        public RunRecording Clip { get; private set; } = new();
         public bool Active { get; private set; }
         public bool Playing { get; private set; }
         public float Cursor { get; private set; }
@@ -47,14 +47,19 @@ namespace EchoMountain.Riding
             return action;
         }
 
+        public void LoadClip(RunRecording clip) { if (!Active && clip != null) Clip = clip; }
+
         public void BeginCapture()
         {
+            Clip = new RunRecording();
             Clip.Begin(run.Line, run.IsPractice);
             Capture(0f);
         }
 
         public void Capture(float time, bool final = false) => Clip.Add(new ReplayFrame
         {
+            mapId = run.IsFreeRoam ? "sunset-basin" : "glacier-pass", dropInId = run.SelectedDropIn,
+            flipDegrees = run.Tricks.FlipRotation, spinDegrees = run.Tricks.Rotation,
             time = time, position = body.position, rotation = body.rotation, velocity = body.linearVelocity,
             pose = visual ? visual.CapturePose() : default, points = run.Tricks.Points,
             grounded = rider.IsGrounded, grab = rider.ActiveGrab, landings = rider.LandingCount
@@ -142,25 +147,27 @@ namespace EchoMountain.Riding
             if (Cursor >= Clip.Duration) Playing = false;
         }
 
+        private GUIStyle replayButton;
         private void OnGUI()
         {
             if (!Active || HideOverlay) return;
+            replayButton ??= MountainUiTheme.Button(12);
             var matrix = GUI.matrix;
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             GUI.matrix = Matrix4x4.Scale(Vector3.one * scale);
             float x = (Screen.width / scale - 780f) * 0.5f;
             float y = Screen.height / scale - 134f;
-            GUI.Box(new Rect(x, y, 780f, 116f), "");
+            MountainUiTheme.Glass(new Rect(x, y, 780f, 116f), true);
             GUI.Label(new Rect(x + 18f, y + 9f, 744f, 25f),
                 $"RUN REPLAY   /   {Cursor:0.0} / {Clip.Duration:0.0}s   /   {Speed:0.00}x   /   {Clip.Sample(Cursor).points:N0} pts");
             float seek = GUI.HorizontalSlider(new Rect(x + 20f, y + 42f, 740f, 22f), Cursor, 0f, Clip.Duration);
             if (!Mathf.Approximately(seek, Cursor)) { SetPlaying(false); Scrub(seek); }
-            if (GUI.Button(new Rect(x + 20f, y + 74f, 130f, 29f), Playing ? "Pause [Space / A]" : "Play [Space / A]")) SetPlaying(!Playing);
-            if (GUI.Button(new Rect(x + 160f, y + 74f, 62f, 29f), "0.5x")) SetSpeed(0.5f);
-            if (GUI.Button(new Rect(x + 229f, y + 74f, 62f, 29f), "1x")) SetSpeed(1f);
-            if (GUI.Button(new Rect(x + 298f, y + 74f, 62f, 29f), "2x")) SetSpeed(2f);
-            if (GUI.Button(new Rect(x + 378f, y + 74f, 170f, 29f), "Hide overlay [H / Y]")) HideOverlay = true;
-            if (GUI.Button(new Rect(x + 566f, y + 74f, 194f, 29f), "Back to results [Esc / B]")) run.EndReplay();
+            if (GUI.Button(new Rect(x + 20f, y + 74f, 130f, 29f), Playing ? "Pause [Space / A]" : "Play [Space / A]", replayButton)) SetPlaying(!Playing);
+            if (GUI.Button(new Rect(x + 160f, y + 74f, 62f, 29f), "0.5x", replayButton)) SetSpeed(0.5f);
+            if (GUI.Button(new Rect(x + 229f, y + 74f, 62f, 29f), "1x", replayButton)) SetSpeed(1f);
+            if (GUI.Button(new Rect(x + 298f, y + 74f, 62f, 29f), "2x", replayButton)) SetSpeed(2f);
+            if (GUI.Button(new Rect(x + 378f, y + 74f, 170f, 29f), "Hide overlay [H / Y]", replayButton)) HideOverlay = true;
+            if (GUI.Button(new Rect(x + 566f, y + 74f, 194f, 29f), run.IsFreeRoam ? "Exit replay [Esc / B]" : "Back to results [Esc / B]", replayButton)) run.EndReplay();
             GUI.matrix = matrix;
         }
 

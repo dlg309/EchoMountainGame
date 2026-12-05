@@ -100,6 +100,49 @@ namespace EchoMountain.Tests
         }
 
         [UnityTest]
+        public IEnumerator LinkedLowSpeedCarvesGainSpeedWhileHoldingOneEdgeDoesNot()
+        {
+            float oldCapture = Time.captureDeltaTime;
+            var oldBackground = InputSystem.settings.backgroundBehavior;
+            var oldEditor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            Time.captureDeltaTime = Time.fixedDeltaTime;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            CreateFixture(out var ground, out var board, out var body, out var rider);
+            try
+            {
+                for (int trial = 0; trial < 2; trial++)
+                {
+                    Keys(keyboard);
+                    rider.ResetRider();
+                    for (int frame = 0; frame < 36; frame++) yield return null;
+                    Assert.That(rider.IsGrounded, Is.True);
+                    const float start = 3f;
+                    body.linearVelocity = Vector3.forward * start;
+                    for (int edge = 0; edge < 6; edge++)
+                    {
+                        Keys(keyboard, trial == 0 || edge % 2 == 0 ? Key.D : Key.A);
+                        for (int frame = 0; frame < 22; frame++) yield return null;
+                    }
+                    float finish = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up).magnitude;
+                    Debug.Log($"Low-speed carve trial {trial}: {start:F2} → {finish:F2} m/s.");
+                    Assert.That(finish, trial == 0 ? Is.LessThan(start) : Is.InRange(start + 0.1f, 5.5f));
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = oldBackground;
+                InputSystem.settings.editorInputBehaviorInPlayMode = oldEditor;
+                Time.captureDeltaTime = oldCapture;
+                Object.Destroy(board);
+                Object.Destroy(ground);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PackedSnowBrakeMetrics()
         {
             float oldFixed = Time.fixedDeltaTime;

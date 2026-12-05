@@ -1,3 +1,20 @@
+## Local visual reference mapping ? 2026-12-04
+
+Inspected all four images in `References/`. These are design references, not imported game assets.
+
+- `tjX3SsqYE9WiSXfdmm7AtG.jpg`: cool blue snow backdrop, dark navy grouped settings panels, clear white text and restrained cyan borders. Use these cues when refining the implemented settings; keep the user's requested equipped-rider display on the right.
+- `ia59hfiyv5071.jpg`: readable full-body rider and separate board silhouette, with a prominent selected name. Keep the requested grid; do not replace it with this reference's carousel or invent character performance stats.
+- `apps.18495.13780631961448846.6df60795-262f-4584-b434-a299534bbe66.jpg`: compact bent-knee riding stance, arms relaxed forward and a clear board-to-body relationship. Compare the enlarged rig against this stance during physical animation review.
+- `iphone_shaun-white-snowboading-origins_1.jpg`: readable chase framing, sparse corner HUD, clear downhill route and high-contrast course markers. Use as a future readability comparison; no HUD or terrain changes in this follow-up.
+
+The supplied Snow Flow loading and skater-settings pictures are not among these four local files. Their conversation references remain the loading-palette and side-display guides. This follow-up adds reference guidance only; the reviewed Windows candidate remains V3-MenuRefresh-Dec04-r2.
+
+## Menu settings source check ? 2026-12-04
+
+- Read https://dlg309.github.io/ai-game-dev-research/research/v3-unity-reuse.html for the existing LabCamera/LabRiderVisual reuse and pose/foot acceptance checks. The recorded project root and version override the page?s older fresh-project suggestion.
+- Read https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Screen.SetResolution.html. Resolution changes take effect at the end of the frame; Windows borderless/windowed modes use the existing Unity Screen API. Settings use the installed 6000.3.28f1 / URP 17.3.0 baseline; no package or editor upgrade.
+- Loading mountain backdrop is generated original code-native artwork inspired by the supplied cool blue/pink sunset reference. No external reference image, logo, or music was imported.
+
 ﻿# Research log
 
 ## 2026-11-06 — Unity security and version
@@ -63,3 +80,9 @@ Accessed official publisher/developer material and mapped it to `agent-context/0
 ## 2026-11-13 runtime menu compatibility
 
 [Unity Input System documentation](https://github.com/Unity-Technologies/InputSystem/blob/develop/Packages/com.unity.inputsystem/Documentation~/use-imgui-alongside-input-system.md) states that new-input-only mode does not deliver runtime OnGUI input, and recommends Both for IMGUI compatibility. The project uses OnGUI and had `activeInputHandler: 1`. Adopt Both (2) with a regression/build guard until UI is migrated; riding remains on semantic Input System actions. This explains a concrete menu compatibility defect; a fresh Windows interaction check is still required. Both processes input through two backends, so profiling remains necessary.
+
+## 2026-12-04 - Character fitting and board preview
+
+- Unity 6000.3 BakeMesh documentation, accessed 2026-12-04: https://docs.unity3d.com/6000.3/Documentation/ScriptReference/SkinnedMeshRenderer.BakeMesh.html describes transform-scale compensation with `useScale`. The imported FBX renderer has 100x scale. `BakeMesh(mesh, true)` followed by its local-to-world transform avoids measuring that scale twice. Zombie Male measured roughly 305 m in the old fitting calculation and rendered only about 4 cm tall after fitting. The corrected paused rider capture is about 1.06 m tall; both shading captures were inspected.
+- https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Rendering.RenderPipeline.SubmitRenderRequest.html and the existing portrait tool supply the URP render-request path for the board preview. Preview shares live board mesh/materials and uses unscaled time while paused.
+- Consulted https://dlg309.github.io/ai-game-dev-research/research/v3-unity-reuse.html for the existing presentation/controller reuse and rendering acceptance checks. No packages or external assets added.

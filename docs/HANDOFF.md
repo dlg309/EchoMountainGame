@@ -1,5 +1,92 @@
 # Handoff
 
+### 2026-12-05 - Corner speedometer and fullscreen HUD scaling
+
+- Changed: cached antialiased quarter-circle slate gauge, quarter-sweep tick scale, cyan SPEED label, local-transform amber needle and lower-corner digital readout. Preserved half-speed display conversion. Removed extra objective heading/recovery text so the card contains only drop-in name and focus; score/buttons and keycap controls retained.
+- Fixed: removed RotateAroundPivot-based gauge line rendering and unified LabHud scaling with MountainRun. The old 1.4x cap disagreed with the score/objective scale in fullscreen; the old rotation helper also transformed already-scaled pivots, scattering lines across the viewport.
+- Checked: graphical focused UI/menu/basin suite passed 21/21, zero failed/skipped; source whitespace check passed. New build and windowed/fullscreen rendered acceptance pending. Evidence: %TEMP%/EchoMountain-CornerHUD-Dec05.
+- Additional fit change: raised both bottom HUD clusters by 44 reference pixels to protect the last control rows and digital speed from oversized-window/title-bar/desktop overlap. Main corner fix passed 21/21 focused checks before this simple margin adjustment. Both Windows builds exited 0; final output C:/EchoMountainBuilds/V3-CornerHUD-Dec05-r2/EchoMountain.exe.
+- Checked visually: exact r2 in large windowed mode and borderless fullscreen; all control rows, digital speed and km/h visible with bottom clearance. Needle observed moving from 8 to 34 km/h without escaped ticks/lines. Left r2 paused in fullscreen (PID 9444).
+- Next: user review. Existing working changes and older builds preserved; no commit made.
+
+
+### 2026-12-05 - Markup refinement and curated roster
+
+- Changed: full-screen scenic menu with navy fade, higher italic sports title/action stack; compact Objective/run/focus HUD, narrower controls and removed marker-help plate (marker controls retained in pause). Score panel retained.
+- Changed: compact three-row Deck shape / Graphic / Bindings workshop with large fitted board preview; removed rider box and old board-top/base rows from Board tab. Graphic applies to both faces; independent bindings palette saves and migrates from previous graphic accent. Deck shape remains a draft awaiting design references. Board preview includes real bindings.
+- Changed: hid requested 16 rider IDs, leaving 29 over four pages; saved IDs preserved, removed choices migrate to Casual Male ID 1. Fitted rider height 1.40 -> 1.65 m; full crash support adjusted, tucked flip envelope retained.
+- Checked: first full run 102/103; obsolete binding-color coupling assertion updated for independent selection. All riding/landing/clearance checks passed in that run. Final full graphical regression passed 105/105, including new roster/migration checks and all larger-rider physics/clearance cases. Initial Windows build exited 0; exact-player menu, 29-rider gallery, large board workshop, simplified HUD and larger rider inspected. After small value-font/menu-hint polish, UI/customization suite passed 19/19; final r2 build succeeded (exit 0): C:/EchoMountainBuilds/V3-MarkupRefinement-Dec05-r2/EchoMountain.exe. Exact r2 menu and readable workshop values inspected. User began interacting with selectors; left game under user control (PID 14524). Evidence: %TEMP%/EchoMountain-Refinement-Dec05.
+- Next: user review of final r2; physical keyboard/gamepad acceptance and incoming deck/design references remain separate. Existing working changes and old builds preserved, no commit made.
+
+
+### 2026-12-05 - Session practice and next-phase gates
+
+- Changed: M/D-pad Up sets a supported snow marker, T/D-pad Down retries, Delete clears; cyan world ring and HUD caption. Pause/replay/air/grind/recovery placement blocked. Retry clears motion/tricks and starts a new per-drop-in replay segment. New marker replaces the old one; drop-in/menu reset clears it. Clearing restores the default drop-in reset point.
+- Changed: live combined trick names, airtime and pending points; Banked points/multiplier and Bailed resolution. Existing reduced recovered-landing awards retained. See docs/NEXT_PHASE.md for staged replay persistence/challenges/navigation/cameras and mandatory physical/curation gates before mountain expansion.
+- Checked: full graphical Unity 6000.3.28f1 PlayMode suite passed 103/103, zero failed/skipped. Includes new marker pose/motion/reset/clear checks and Double Backflip + 720 feedback/landing-reset checks, plus replay and prior regressions. Added a defensive marker-shader fallback after this pass. Fresh Windows build exited 0: C:/EchoMountainBuilds/V3-SessionPractice-Dec05/EchoMountain.exe. Exact-player scenic menu, marker guidance HUD, expanded score panel and mouse pause navigation inspected. Player PID 21808 left paused. Evidence: %TEMP%/EchoMountain-Markers-Dec05.
+- Next: exact-player HUD check; physical keyboard/gamepad marker and multi-flip/replay acceptance; user-provided rider removal list. No riders removed without that list. Existing source changes and old players preserved; no commit made.
+
+
+### 2026-12-05 - Recent replays, customization draft and scenic menu
+
+- Changed: latest run snapshots per Sunset Basin drop-in in runtime memory, recorded at up to 30 Hz; capture ends on reset/bail/switch/menu. Playback reuses interpolated rider poses with physics/input disabled and clean return to drop-in/menu. Main menu Replay handles empty slots. Recordings are session-only and bounded to 170-second segments; no disk replay archive is claimed.
+- Changed: scenic mountain/sunset menu capture replaces rider portrait; Riders and Board Customizer tabs retain Done and previews. Existing board top/base choices work; deck/graphic/base/hardware slot records are explicitly draft placeholders. No riders removed because user will identify removals. Saved model IDs preserved.
+- Changed: held flip inputs can continue through multiple revolutions; simultaneous spin input is allowed. Multi-flip/spin scoring counts completed rotations. Existing single-flip tests now release input near the first completed turn rather than requiring a single-flip lock.
+- Checked: first full run 96/100; second 97/101. Four single-flip fixtures exposed a real released-input overshoot bug as well as obsolete held-input expectations. Latched rotation target fixed the overshoot. Latest affected suite passed 30/30 (RecentReplayTests, FreeRoamTests, MountainTrickTests, MenuFlowTests), including replay isolation/exit, multi-rotation scoring and clean single flips at +/-364.6 degrees. No final full-suite pass claimed. Fresh Windows build exited 0: C:/EchoMountainBuilds/V3-Replay-Customizer-Dec05/EchoMountain.exe. Scenic menu, disabled empty Replay entry, Riders tab and Board Customizer draft inspected in exact player; no inspected startup errors. Player PID 3024 left on Board Customizer for review. Evidence: %TEMP%/EchoMountain-Replay-Dec05.
+- Next: physical multi-flip/replay review and user-provided roster removals. Preserve previous working changes/builds; no commit made.
+
+
+### 2026-12-05 - Shared alpine UI theme
+
+- Changed: centralized navy/slate/cyan palette, generated rounded control states, frosted world backdrop, menu/preview vignettes, themed sliders and toolbar/buttons. Main actions form one stack; gallery names/descriptions are separate with selection badges; current pause drop-in is highlighted. Fixed score readout clipping. Settings portrait remains removed. See docs/UI_THEME.md.
+- Checked: focused UI/menu/customization/course suite passed 29/29; contrast, paused blur rendering and cleanup included. Full graphical regression passed 99/99. Fresh Windows build succeeded (exit 0): C:/EchoMountainBuilds/V3-AlpineUI-Dec05/EchoMountain.exe. Main menu, Audio/Display settings, gallery, riding HUD and pause rendered correctly; mouse navigation checked. Player left paused (PID 15132). Evidence: %TEMP%/EchoMountain-Theme-Dec05.
+- Next: standalone blur performance, physical input and listening. Preserve prior builds and uncommitted user work; no commit made.
+
+
+### 2026-12-04 - Three separated runs and riding HUD
+
+- Changed: added an explicit, repeatable BasinCourseRefresh editor command; High Traverse big-air in-run and kicker on the left, banked S-shaped West Ridge with continuous solid white guides in the middle, eight progressive Switchyard features on the right, and dense imported CC0 Quaternius pine boundaries. Preserved existing rail IDs/splines and the original controlled handling fixture.
+- Changed: teal riding panels/keycaps, live chain meter and speed gauge; only displayed speed is halved. Jason/Lucia labels now include original outfit descriptions. Removed the settings portrait; the main-menu equipped rider remains.
+- Checked: Unity 6000.3.28f1 full graphical PlayMode suite passed 94/94. After final gauge/keycap and lower-landing polish, affected courses/menu suite passed 30/30. Big-air measured 3.95 seconds uninterrupted flight and 17.54 m clearance. Both fresh Windows builds exited 0. Latest: C:/EchoMountainBuilds/V3-Courses-HUD-Dec04-r2/EchoMountain.exe. Evidence: %TEMP%/EchoMountain-Courses-Dec04.
+- Next: physical keyboard/gamepad, listening, performance and three-run acceptance. Final r2 menu, settings without portrait, gallery descriptions, riding HUD and mouse pause navigation were inspected. Player left paused (PID 6328); no physical riding acceptance claimed. Existing working changes and older players are preserved; no commit made.
+
+
+### 2026-12-04 - Local reference review
+
+- Changed: inspected all four local References images and mapped their settings, rider/board silhouette, stance and route-readability cues in docs/RESEARCH.md. Retained the requested rider grid and current menu direction.
+- Checked: visual inspection only; no runtime edits, Unity runs or new build in this follow-up.
+- Next: use the mapping during the pending physical review of V3-MenuRefresh-Dec04-r2.
+
+
+### 2026-12-04 - Menu refresh, settings and larger riders
+
+- Changed: main menu keeps Echo Mountain, three primary buttons and tagline, with an equipped-rider stage on the right. Added settings, a three-second snowboard startup screen, Jason/Lucia gallery labels, manual board rotation, larger 1.40 m fitted riders and relaxed arms. Pause now offers Settings and Return to Main Menu. Larger crash support preserves the existing tucked-flip envelope.
+- Checked: graphical full regression passed 81/81; final preview fix and menu checks passed 5/5. Initial standalone inspection caught URP render-request errors from OnGUI; moved previews to LateUpdate. Fresh r2 Windows build exited 0; equipped-rider main menu observed and inspected startup log has no exceptions. See docs/QA.md and %TEMP%/EchoMountain-Menus-Dec04.
+- Next: physical menu/settings/gallery, loading-screen appearance, keyboard/gamepad riding feel, listening and three-run acceptance. Current player: C:/EchoMountainBuilds/V3-MenuRefresh-Dec04-r2/EchoMountain.exe (PID 8488 at handoff; verify before acting). Earlier folders preserved. Branch v3/asset-and-riding-refresh, HEAD 2ff69a0 plus working tree; no commit created.
+
+
+### 2026-12-04 - Visible riders and rotating board preview
+
+- Changed: corrected FBX scale compensation in CharacterModel fitting; added a spinning board preview above the gallery's right-column controls. It shares the ridden board graphics, shows both faces, runs while paused and releases its render target when closed.
+- Checked: reproduced Zombie Male at about 4 cm tall, then inspected corrected ~1.06 m paused Toon/Soft captures. Graphical full suite passed 77/78 (preview update check failed); after preview fixes its focused check passed 1/1, including both face updates, paused rotation and cleanup. All 45 model size/pose checks and corrected crash-clearance check passed in the broader run. Evidence: `%TEMP%/EchoMountain-Gallery-Dec04` and docs/QA.md.
+- Next: final Windows player `C:/EchoMountainBuilds/V3-Gallery-Dec04-r2/EchoMountain.exe` built successfully (return code 0) and was launched for review. Preserve existing players and working changes. Physical keyboard/gallery acceptance remains pending.
+### 2026-12-04 - Landing continuation candidate
+
+- Changed: preserved the existing landing fix and all other working changes; produced `C:/EchoMountainBuilds/V3-Landing-Dec04-r2/EchoMountain.exe` from the working tree on `v3/asset-and-riding-refresh`, HEAD `2ff69a0`. No runtime edits in this continuation.
+- Checked: fresh Unity 6000.3.28f1 PlayMode run passed 75/75; Windows build succeeded (return code 0). Player started and initialized graphics/input, with no inspected startup exception. Capture returned the wrong window, so rendered playtesting is unverified. See `docs/QA.md` and `%TEMP%/EchoMountain-Landing-Continuation-Dec04`.
+- Next: review the r2 player on the original High Traverse frontflip line: steer after landing, judge the crouch/recovery, deliberately bail and inspect terrain clearance, then reset. Physical keyboard/gamepad and three-run freeze remain pending. Player PID 30124 was left open at handoff; verify the process before acting. Prior player folders are preserved.
+### 2026-12-04 - Astra landing pass
+
+- Changed: aligned downhill impacts can recover with a brief crouch and modest speed loss. Steep impacts use collision contacts with or without flip input. A body collider supports the rider while tilted or recovering in Sunset Basin.
+- Checked: 75/75 Unity PlayMode cases passed, including steering and a single score after a frontflip on the High Traverse roller and a separate inverted crash. Evidence is in docs/QA.md.
+- Next: physical review of steering on the original line, recovery feel, and visible terrain clearance before demo acceptance.
+
+## V3 model handoff (2026-12-04)
+
+The Sol pass is in the working tree on `v3/asset-and-riding-refresh`, based on `2ff69a0`. It adds low speed carve assistance, smoother poses across short support gaps, smaller Quaternius rider fitting with fixed limb lengths, speed-aware camera aim, and board gallery controls. Preserve the preexisting gallery and startup menu work, local files, and Unity GUIDs.
+
+Switch to GPT-6.2 Astra for false bails, landing recovery, and crash clipping. Reproduce the reported post-frontflip lock on the affected Sunset Basin line. Record support probes, collision normal, impact speed, residual rotation, landing outcome, and reset timing. A false bail activates the existing recovery delay and may explain an apparent input lock. See QA for automated results and remaining checks.
+
 ## V3 implementation checkpoint â€” 2026-12-03
 
 Candidate source: `5791d50c3e09a69aa33a09e9a01d5596bf2ac301` on `v3/asset-and-riding-refresh`. The main project has the validated character prefabs and Toon material with preserved metadata, Sunset Basin spline references, saved character/shader/camera selections, and the closer camera (5.2 m / 2.4 m). The full PlayMode suite passed **70/70**. The fresh candidate is `C:/EchoMountainBuilds/V3-Dec7-Candidate/EchoMountain.exe`; build exited 0 and cold launch rendered Sunset Basin. **Await the three-run physical keyboard check before freezing the folder.** See QA for commands and separate graphical, automated and physical evidence. Temporary rendered-check fixtures remain in `%TEMP%/EchoMountain-V3-Characters-20261203`; do not promote those fixtures. Unused Nature/Winter imports were pruned using Unity APIs and retained CC0 sources are registered. Keep full local character/Kenney packs and unrelated working changes outside task commits.
@@ -248,6 +335,6 @@ The current course scene enables `TrickScore` and the original procedural sound 
 
 Use `Builds/GlacierPass-Tricks/EchoMountain.exe` for the latest build. Review `tricks-final.xml`, `tricks-final-build.log`, and `tricks-final-player.log` in the isolated copy. The revised player passed Windows practice and a full Pine run before the last camera-only fix. Final startup and the 22-case regression passed after that fix. Physical inputs and listening remain open. Proceed toward local run records and replay.
 
-### Latest camera preview — 2026-12-03
+### Latest camera preview ï¿½ 2026-12-03
 
 Source `3fdd2ba`: both cameras now follow at 2.6 m back / 1.7 m high, with a lower aim target to keep the board visible. The user requested roughly twice the rider screen height. New player: `C:/EchoMountainBuilds/V3-Dec7-CloseCamera-r2/EchoMountain.exe`. Build succeeded; 70/70 distance regression tests and the final rendered framing check passed. User camera review and three physical keyboard runs remain pending. Earlier 5.2 m notes describe the previous candidate.

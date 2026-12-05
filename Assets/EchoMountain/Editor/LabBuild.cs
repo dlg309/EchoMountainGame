@@ -33,7 +33,7 @@ namespace EchoMountain.EditorTools
         [MenuItem("Echo Mountain/Build Windows with Free Roam")]
         public static void BuildWindowsFreeRoam() =>
             BuildPlayer(FreeRoamMap.ScenePath, "Builds/SunsetBasin-V3/EchoMountain.exe",
-                BuildOptions.None, "Echo Mountain - Sunset Basin");
+                BuildOptions.None, "Echo Mountain");
 
         private static void BuildPlayer(string scene, string output, BuildOptions buildOptions, string productName, string secondScene = null)
         {

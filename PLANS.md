@@ -1,5 +1,83 @@
 # EchoMountain3D implementation plan
 
+### 2026-12-05 - Corner speedometer and fullscreen HUD scaling
+
+- Changed: cached antialiased quarter-circle slate gauge, quarter-sweep tick scale, cyan SPEED label, local-transform amber needle and lower-corner digital readout. Preserved half-speed display conversion. Removed extra objective heading/recovery text so the card contains only drop-in name and focus; score/buttons and keycap controls retained.
+- Fixed: removed RotateAroundPivot-based gauge line rendering and unified LabHud scaling with MountainRun. The old 1.4x cap disagreed with the score/objective scale in fullscreen; the old rotation helper also transformed already-scaled pivots, scattering lines across the viewport.
+- Checked: graphical focused UI/menu/basin suite passed 21/21, zero failed/skipped; source whitespace check passed. New build and windowed/fullscreen rendered acceptance pending. Evidence: %TEMP%/EchoMountain-CornerHUD-Dec05.
+- Additional fit change: raised both bottom HUD clusters by 44 reference pixels to protect the last control rows and digital speed from oversized-window/title-bar/desktop overlap. Main corner fix passed 21/21 focused checks before this simple margin adjustment. Both Windows builds exited 0; final output C:/EchoMountainBuilds/V3-CornerHUD-Dec05-r2/EchoMountain.exe.
+- Checked visually: exact r2 in large windowed mode and borderless fullscreen; all control rows, digital speed and km/h visible with bottom clearance. Needle observed moving from 8 to 34 km/h without escaped ticks/lines. Left r2 paused in fullscreen (PID 9444).
+- Next: user review. Existing working changes and older builds preserved; no commit made.
+
+
+### 2026-12-05 - Markup refinement and curated roster
+
+- Changed: full-screen scenic menu with navy fade, higher italic sports title/action stack; compact Objective/run/focus HUD, narrower controls and removed marker-help plate (marker controls retained in pause). Score panel retained.
+- Changed: compact three-row Deck shape / Graphic / Bindings workshop with large fitted board preview; removed rider box and old board-top/base rows from Board tab. Graphic applies to both faces; independent bindings palette saves and migrates from previous graphic accent. Deck shape remains a draft awaiting design references. Board preview includes real bindings.
+- Changed: hid requested 16 rider IDs, leaving 29 over four pages; saved IDs preserved, removed choices migrate to Casual Male ID 1. Fitted rider height 1.40 -> 1.65 m; full crash support adjusted, tucked flip envelope retained.
+- Checked: first full run 102/103; obsolete binding-color coupling assertion updated for independent selection. All riding/landing/clearance checks passed in that run. Final full graphical regression passed 105/105, including new roster/migration checks and all larger-rider physics/clearance cases. Initial Windows build exited 0; exact-player menu, 29-rider gallery, large board workshop, simplified HUD and larger rider inspected. After small value-font/menu-hint polish, UI/customization suite passed 19/19; final r2 build succeeded (exit 0): C:/EchoMountainBuilds/V3-MarkupRefinement-Dec05-r2/EchoMountain.exe. Exact r2 menu and readable workshop values inspected. User began interacting with selectors; left game under user control (PID 14524). Evidence: %TEMP%/EchoMountain-Refinement-Dec05.
+- Next: user review of final r2; physical keyboard/gamepad acceptance and incoming deck/design references remain separate. Existing working changes and old builds preserved, no commit made.
+
+
+### 2026-12-05 - Session practice and next-phase gates
+
+- Changed: M/D-pad Up sets a supported snow marker, T/D-pad Down retries, Delete clears; cyan world ring and HUD caption. Pause/replay/air/grind/recovery placement blocked. Retry clears motion/tricks and starts a new per-drop-in replay segment. New marker replaces the old one; drop-in/menu reset clears it. Clearing restores the default drop-in reset point.
+- Changed: live combined trick names, airtime and pending points; Banked points/multiplier and Bailed resolution. Existing reduced recovered-landing awards retained. See docs/NEXT_PHASE.md for staged replay persistence/challenges/navigation/cameras and mandatory physical/curation gates before mountain expansion.
+- Checked: full graphical Unity 6000.3.28f1 PlayMode suite passed 103/103, zero failed/skipped. Includes new marker pose/motion/reset/clear checks and Double Backflip + 720 feedback/landing-reset checks, plus replay and prior regressions. Added a defensive marker-shader fallback after this pass. Fresh Windows build exited 0: C:/EchoMountainBuilds/V3-SessionPractice-Dec05/EchoMountain.exe. Exact-player scenic menu, marker guidance HUD, expanded score panel and mouse pause navigation inspected. Player PID 21808 left paused. Evidence: %TEMP%/EchoMountain-Markers-Dec05.
+- Next: exact-player HUD check; physical keyboard/gamepad marker and multi-flip/replay acceptance; user-provided rider removal list. No riders removed without that list. Existing source changes and old players preserved; no commit made.
+
+
+### 2026-12-05 - Recent replays, customization draft and scenic menu
+
+- Changed: latest run snapshots per Sunset Basin drop-in in runtime memory, recorded at up to 30 Hz; capture ends on reset/bail/switch/menu. Playback reuses interpolated rider poses with physics/input disabled and clean return to drop-in/menu. Main menu Replay handles empty slots. Recordings are session-only and bounded to 170-second segments; no disk replay archive is claimed.
+- Changed: scenic mountain/sunset menu capture replaces rider portrait; Riders and Board Customizer tabs retain Done and previews. Existing board top/base choices work; deck/graphic/base/hardware slot records are explicitly draft placeholders. No riders removed because user will identify removals. Saved model IDs preserved.
+- Changed: held flip inputs can continue through multiple revolutions; simultaneous spin input is allowed. Multi-flip/spin scoring counts completed rotations. Existing single-flip tests now release input near the first completed turn rather than requiring a single-flip lock.
+- Checked: first full run 96/100; second 97/101. Four single-flip fixtures exposed a real released-input overshoot bug as well as obsolete held-input expectations. Latched rotation target fixed the overshoot. Latest affected suite passed 30/30 (RecentReplayTests, FreeRoamTests, MountainTrickTests, MenuFlowTests), including replay isolation/exit, multi-rotation scoring and clean single flips at +/-364.6 degrees. No final full-suite pass claimed. Fresh Windows build exited 0: C:/EchoMountainBuilds/V3-Replay-Customizer-Dec05/EchoMountain.exe. Scenic menu, disabled empty Replay entry, Riders tab and Board Customizer draft inspected in exact player; no inspected startup errors. Player PID 3024 left on Board Customizer for review. Evidence: %TEMP%/EchoMountain-Replay-Dec05.
+- Next: physical multi-flip/replay review and user-provided roster removals. Preserve previous working changes/builds; no commit made.
+
+
+### 2026-12-05 - Shared alpine UI theme
+
+- Changed: centralized navy/slate/cyan palette, generated rounded control states, frosted world backdrop, menu/preview vignettes, themed sliders and toolbar/buttons. Main actions form one stack; gallery names/descriptions are separate with selection badges; current pause drop-in is highlighted. Fixed score readout clipping. Settings portrait remains removed. See docs/UI_THEME.md.
+- Checked: focused UI/menu/customization/course suite passed 29/29; contrast, paused blur rendering and cleanup included. Full graphical regression passed 99/99. Fresh Windows build succeeded (exit 0): C:/EchoMountainBuilds/V3-AlpineUI-Dec05/EchoMountain.exe. Main menu, Audio/Display settings, gallery, riding HUD and pause rendered correctly; mouse navigation checked. Player left paused (PID 15132). Evidence: %TEMP%/EchoMountain-Theme-Dec05.
+- Next: standalone blur performance, physical input and listening. Preserve prior builds and uncommitted user work; no commit made.
+
+
+### 2026-12-04 - Three separated runs and riding HUD
+
+- Changed: added an explicit, repeatable BasinCourseRefresh editor command; High Traverse big-air in-run and kicker on the left, banked S-shaped West Ridge with continuous solid white guides in the middle, eight progressive Switchyard features on the right, and dense imported CC0 Quaternius pine boundaries. Preserved existing rail IDs/splines and the original controlled handling fixture.
+- Changed: teal riding panels/keycaps, live chain meter and speed gauge; only displayed speed is halved. Jason/Lucia labels now include original outfit descriptions. Removed the settings portrait; the main-menu equipped rider remains.
+- Checked: Unity 6000.3.28f1 full graphical PlayMode suite passed 94/94. After final gauge/keycap and lower-landing polish, affected courses/menu suite passed 30/30. Big-air measured 3.95 seconds uninterrupted flight and 17.54 m clearance. Both fresh Windows builds exited 0. Latest: C:/EchoMountainBuilds/V3-Courses-HUD-Dec04-r2/EchoMountain.exe. Evidence: %TEMP%/EchoMountain-Courses-Dec04.
+- Next: physical keyboard/gamepad, listening, performance and three-run acceptance. Final r2 menu, settings without portrait, gallery descriptions, riding HUD and mouse pause navigation were inspected. Player left paused (PID 6328); no physical riding acceptance claimed. Existing working changes and older players are preserved; no commit made.
+
+
+## V3 continuation — December 3, 2026
+
+Continue in this repository from **0734794** on **experiment/carve-brake-r3**. Start a dedicated branch such as **v3/asset-and-riding-refresh** from that commit when implementation begins. The experiment is 13 commits ahead of the inspected origin/main at **94b91e6**, with no commits unique to main in that comparison. Open this repository root in **Unity 6000.3.28f1**. The project already includes **URP 17.3.0**, **Input System 1.20.1**, and **Test Framework 1.6.0**. Preserve existing scene and prefab GUIDs.
+
+| Milestone | Integration and exit check |
+| --- | --- |
+| M0 — Open-world build | Make **Sunset Basin Free Roam** the sole playable mode and Windows startup scene. Remove old route, results, replay and account entry points from the player. Run PlayMode and cold-launch Windows x64. Verify ride, pause, reset, change drop-in and exit. Record the exact commit, build path and physical keyboard/gamepad results separately. |
+| M1 — Ride feel | Use **PhysicsLabRider.unity** for controlled checks and a marked practice line within **SunsetBasin.unity** for the demo. Extend the lab only where a fixture is missing. Tune the existing rider, input, scoring, landing and camera in small passes. Compare coast, held steer and alternating carve, dip recovery, brake hold/release, tap/hold jump, spin continuity, landing and reset. Keep the new 180° input behavior provisional. Compare an identical fixed-tick trace at different render caps where achievable. |
+| M2 — Presentation | Swap one snowy pine and rock cluster first, then evaluate the Quaternius rider through **LabRiderVisual**. Keep the rider Rigidbody, board collider, boot and camera anchors, customization and replay connections wired. Verify the boots, board, camera and materials through a complete run. Add warm sunlight, cool shadows, outlines and restrained contact effects. Check effects in air, pause and reset and compare frame times on the same route. |
+| M3 — Sandbox | Extend **SunsetBasin.unity**, using Switchyard's existing straight rails and box before authoring one curved line. Check top entry, side misses, entry and exit speed, exit tangent, reset mid-grind and scoring once on landing. Recheck the recorded Switchyard approach/runout hitch. |
+| M4 — Free Roam flow | Show clear controls, quick reset, and usable drop-ins. Keep tricks and rails in the world. Check that a valid landing banks once and that pause, reset and changing drop-ins clear transient riding state. |
+| M5 — Wider mountain | Expand connected riding lines after the sandbox and Free Roam flow work. Verify performance, camera readability, sound, controls and known limits in a named Windows build. |
+
+### Packages and imports
+
+- Use the existing package manifest and lockfile. Keep **Active Input Handling = Both** while the current OnGUI menus and build guard require it.
+- Import selected CC0 Quaternius environment models and one rider candidate under **Assets/ThirdParty/Quaternius/** with their material or texture dependencies. Swap rendered meshes first on the existing scene or prefab objects. Keep terrain and collision changes in their own pass. Register the source, license and imported files in [the asset register](docs/ASSET_REGISTER.md).
+- Compare **Cinemachine 3** to the current chase camera after the baseline. Trial it in the riding lab with a travel-heading target. Use one active camera controller and check jump framing, spin independence and reset.
+- Add **Unity Toon Shader** when available and test a single URP rider or board material first. Evaluate Kenney particles, the sunset sky and snow texture in a small presentation pass. Add **Splines** when the first curved rail needs an editable path. Verify version compatibility and redistribution terms before using the optional winter props, and keep tracked scenes free of required references to restricted files.
+- Keep source archives, local builds and **SnowboardStarter/** outside tracked assets.
+
+### December 7 and 10 presentations
+
+Use a Sunset Basin drop-in for one short loop showing steer/carve, brake to a stop, release, jump, land and reset. Freeze the December 7 Windows candidate on December 6 after a cold launch and three consecutive keyboard runs. Keep the complete player folder and a 30–60 second recording of that build. Use verified Free Roam footage with its scope labeled if the live build misses the gate. For December 10, fix and retest the biggest observed issue and keep the December 7 player available.
+
+## Earlier milestones and checkpoints
+
 The current MVP audit, risk-ranked slices, and proposed surface-zone implementation are in `docs/PLAN.md` (2026-11-17 review draft). This historical milestone log remains as provenance; no gameplay work is authorized by the review draft.
 
 The complete brief and acceptance gates are in `docs/BUILD_BRIEF.md`. The latest observed results are in the QA record.

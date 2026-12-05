@@ -20,6 +20,19 @@ namespace EchoMountain.Riding
         private readonly StringBuilder completedTricks = new();
         public string CompletedTricks => completedTricks.ToString();
 
+        public float AirTime { get; private set; }
+        public string LiveName
+        {
+            get
+            {
+                int flips = CompletedFlip(), spin = SpinDegrees();
+                string count = Mathf.Abs(flips) == 2 ? "Double " : Mathf.Abs(flips) == 3 ? "Triple " : Mathf.Abs(flips) > 3 ? Mathf.Abs(flips) + "x " : "";
+                string name = flips == 0 ? "" : count + (flips > 0 ? "Frontflip" : "Backflip");
+                if (spin > 0) name += (name.Length > 0 ? " + " : "") + spin;
+                if (CurrentGrab != BoardGrab.None) name += (name.Length > 0 ? " + " : "") + CurrentGrab;
+                return name.Length > 0 ? name : "Airtime";
+            }
+        }
         public bool IsAirborne { get; private set; }
         public float Rotation => rotation;
         public float FlipRotation => flipRotation;
@@ -59,6 +72,7 @@ namespace EchoMountain.Riding
 
         public void SampleAir(float heading, BoardGrab grab, float seconds, bool trackSpin = true)
         {
+            AirTime += Mathf.Max(0f, seconds);
             if (!IsAirborne)
             {
                 IsAirborne = true;
@@ -92,7 +106,7 @@ namespace EchoMountain.Riding
                 LastAward = 0;
                 Chain = 0;
                 ChainTime = 0f;
-                Feedback = "Bail   /   0 pts";
+                Feedback = "Bailed / Bail / 0 pts";
                 FeedbackTime = 2.8f;
                 return;
             }
@@ -115,12 +129,12 @@ namespace EchoMountain.Riding
                 : grab == BoardGrab.None ? spin.ToString() : $"{spin} {grab}";
             if (flip != 0)
             {
-                string name = flip > 0 ? "Frontflip" : "Backflip";
+                string name = (Mathf.Abs(flip) > 1 ? Mathf.Abs(flip) + "x " : "") + (flip > 0 ? "Frontflip" : "Backflip");
                 trick = trick.Length == 0 ? name : $"{name} + {trick}";
             }
             if (rail > 0) trick = trick.Length == 0 ? "Grind" : $"Grind + {trick}";
             string landing = clean ? repeated ? "Repeat" : "Clean" : "Recovered";
-            Feedback = $"{trick}   /   {landing}   +{LastAward}";
+            Feedback = $"Banked +{LastAward} / {Multiplier:0.0}x\n{trick} / {landing}";
             FeedbackTime = 2.8f;
             if (completedTricks.Length < 1800)
             {
@@ -132,6 +146,7 @@ namespace EchoMountain.Riding
         public void CancelAir()
         {
             IsAirborne = false;
+            AirTime = 0f;
             railPoints = 0;
             CurrentGrab = BoardGrab.None;
             rotation = flipRotation = currentHold = indyHold = melonHold = 0f;
@@ -160,6 +175,7 @@ namespace EchoMountain.Riding
         private int SpinDegrees()
         {
             float angle = Mathf.Abs(rotation);
+            if (angle > 390f) return Mathf.FloorToInt((angle + 30f) / 180f) * 180;
             if (Mathf.Abs(angle - 360f) <= 30f) return 360;
             if (Mathf.Abs(angle - 180f) <= 30f) return 180;
             return 0;
@@ -171,9 +187,9 @@ namespace EchoMountain.Riding
             return melonHold >= GrabHold ? BoardGrab.Melon : BoardGrab.None;
         }
 
-        private int CompletedFlip() => Mathf.Abs(flipRotation) >= 335f ? (int)Mathf.Sign(flipRotation) : 0;
+        private int CompletedFlip() => Mathf.Abs(flipRotation) >= 335f ? Mathf.FloorToInt((Mathf.Abs(flipRotation) + 25f) / 360f) * (int)Mathf.Sign(flipRotation) : 0;
 
         private static int BasePoints(int spin, BoardGrab grab, int flip) =>
-            spin + (flip == 0 ? 0 : 300) + (grab == BoardGrab.Indy ? 80 : grab == BoardGrab.Melon ? 90 : 0);
+            spin + (300 * Mathf.Abs(flip)) + (grab == BoardGrab.Indy ? 80 : grab == BoardGrab.Melon ? 90 : 0);
     }
 }

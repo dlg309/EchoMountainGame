@@ -9,7 +9,7 @@ namespace EchoMountain.Riding
     // Read the landing and any awarded trick after the rider's physics update.
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(LabRider), typeof(LabHud))]
-    public sealed class MountainRun : MonoBehaviour
+    public sealed partial class MountainRun : MonoBehaviour
     {
         public MountainPhase Phase { get; private set; }
         public MountainLine Line { get; private set; }
@@ -25,6 +25,7 @@ namespace EchoMountain.Riding
         [SerializeField] private MeshCollider courseSnow;
         public bool IsFreeRoam => freeRoam;
         public int DropInCount => IsFreeRoam ? freeRoam.DropInCount : 0;
+        public int SelectedDropIn => dropIn;
         public string DropInName(int index) => freeRoam.DropIn(index).name;
         public bool SoundEnabled { get; private set; } = true;
         public LocalRunStore Records { get; private set; }
@@ -46,11 +47,15 @@ namespace EchoMountain.Riding
         private int dropIn;
         private bool changingScene;
         private bool customizing;
-        private GUIStyle headline, copy, eyebrow, button;
-        private readonly Color ink = new(0.92f, 0.96f, 1f);
-        private readonly Color ice = new(0.40f, 0.87f, 0.93f);
-        private readonly Color orange = new(1f, 0.65f, 0.29f);
-        private readonly Color panel = new(0.025f, 0.065f, 0.10f, 0.96f);
+        private BoardPreview boardPreview;
+        private MenuRiderPreview menuRider;
+        internal bool ShowSettings { get; set; }
+        private int settingsTab;
+        private readonly string[] settingsTabs = { "Audio", "Display", "Camera", "Graphics", "Language" };
+        private GUIStyle headline, copy, eyebrow, button, primaryButton, menuHint;
+        private readonly Color ink = MountainUiTheme.Ink;
+        private readonly Color ice = MountainUiTheme.Accent;
+        private readonly Color orange = MountainUiTheme.Amber;
 
         private void Awake()
         {
@@ -81,6 +86,8 @@ namespace EchoMountain.Riding
 
         private void Start()
         {
+            GameSettings.Apply();
+            if (!GetComponent<UiFrostedBackdrop>()) gameObject.AddComponent<UiFrostedBackdrop>();
             Records ??= LocalRunStore.OpenDefault();
             Customization ??= RiderCustomizationStore.OpenDefault();
             GetComponent<LabRiderVisual>()?.ApplyCustomization(Customization.Look);
@@ -94,10 +101,18 @@ namespace EchoMountain.Riding
             gameObject.AddComponent<MountainSnowSpray>();
             if (IsFreeRoam)
             {
+                Replay = gameObject.AddComponent<MountainReplay>();
+                gameObject.AddComponent<SessionMarker>();
                 Phase = MountainPhase.Riding;
                 SetRiding(true);
                 rider.EnableFreeRoam(freeRoam);
                 MoveToDropIn(0);
+                if (!Application.isEditor)
+                {
+                    hud.SetPaused(true);
+                    bootMenu = true;
+                    bootReadyAt = Time.realtimeSinceStartup + 3f;
+                }
                 return;
             }
             Replay = gameObject.AddComponent<MountainReplay>();
@@ -107,6 +122,13 @@ namespace EchoMountain.Riding
 
         private void OnDisable()
         {
+            ReleaseVista();
+            if (settingsDirty) GameSettings.Save();
+            if (loadingBackdrop) Destroy(loadingBackdrop);
+            boardPreview?.Dispose();
+            boardPreview = null;
+            menuRider?.Dispose();
+            menuRider = null;
             advance.Disable();
             choose.Disable();
             left.Disable();
@@ -138,6 +160,13 @@ namespace EchoMountain.Riding
 
         private void Update()
         {
+            if (boardPreview != null && !((customizing && Phase == MountainPhase.Ready) || (hud.IsPaused && hud.ShowCustomization)))
+            {
+                boardPreview.Dispose();
+                boardPreview = null;
+            }
+            if (menuRider != null && !bootMenu && !hud.IsPaused && !customizing)
+            { menuRider.Dispose(); menuRider = null; }
             // The same Escape/B event that exits replay must not also leave Results.
             if (replayEndedFrame == Time.frameCount) return;
             if (Phase == MountainPhase.Riding || Phase == MountainPhase.Replay) return;
@@ -165,6 +194,14 @@ namespace EchoMountain.Riding
                 StartRun();
         }
 
+        private void LateUpdate()
+        {
+            RenderVista();
+            // URP requests must run before camera rendering, outside IMGUI callbacks.
+            if (boardPreview != null) boardPreview.Render(Time.unscaledTime);
+            if (menuRider != null && !ShowSettings) menuRider.Render();
+        }
+
         private void FixedUpdate()
         {
             if (Phase != MountainPhase.Riding) return;
@@ -173,7 +210,7 @@ namespace EchoMountain.Riding
                 Mathf.Abs(position.x) > MountainCourse.HalfWidth - 0.25f || position.z < StartZ - 11f || position.y < 4f;
             if (outside || NeedsSnowRecovery(position))
                 rider.ResetRider();
-            if (IsFreeRoam) return;
+            if (IsFreeRoam) { TickRecentRecording(); return; }
 
             if (resetCount != rider.ResetCount)
             {
@@ -277,7 +314,15 @@ namespace EchoMountain.Riding
 
         public void ShowStart()
         {
-            if (IsFreeRoam) return;
+            if (IsFreeRoam)
+            {
+                if (Phase == MountainPhase.Replay) EndReplay();
+                FinalizeRecentRun();
+                hud.ShowCustomization = false; ShowSettings = false;
+                RestartRun(); hud.SetPaused(true); bootMenu = true;
+                bootReadyAt = Time.realtimeSinceStartup;
+                return;
+            }
             bool abandonedRide = Phase == MountainPhase.Riding;
             if (Phase == MountainPhase.Replay) EndReplay();
             if (abandonedRide)
@@ -309,13 +354,33 @@ namespace EchoMountain.Riding
         public void MoveToDropIn(int index)
         {
             if (!IsFreeRoam || index < 0 || index >= DropInCount) return;
+            FinalizeRecentRun();
+            GetComponent<SessionMarker>()?.Clear();
             dropIn = index;
             var start = freeRoam.DropIn(index);
             rider.SetSpawn(start.position, start.rotation);
+            if (Replay) BeginRecentRun();
+        }
+
+        public void RetrySessionMarker(Vector3 position, Quaternion rotation)
+        {
+            if (!IsFreeRoam || Phase != MountainPhase.Riding) return;
+            FinalizeRecentRun();
+            rider.SetSpawn(position, rotation);
+            BeginRecentRun();
         }
 
         public void StartReplay()
         {
+            if (IsFreeRoam)
+            {
+                FinalizeRecentRun();
+                if (!recentRuns.TryGetValue(dropIn, out var clip)) return;
+                hud.SetPaused(false); bootMenu = false;
+                Replay.LoadClip(clip); SetRiding(false);
+                if (!Replay.BeginPlayback()) { SetRiding(true); return; }
+                Phase = MountainPhase.Replay; return;
+            }
             if (Phase != MountainPhase.Results || !Replay.BeginPlayback()) return;
             Phase = MountainPhase.Replay;
         }
@@ -324,7 +389,12 @@ namespace EchoMountain.Riding
         {
             if (Phase != MountainPhase.Replay) return;
             Replay.EndPlayback();
-            Phase = MountainPhase.Results;
+            if (IsFreeRoam)
+            {
+                Phase = MountainPhase.Riding; SetRiding(true);
+                MoveToDropIn(dropIn); hud.SetPaused(true); bootMenu = true;
+            }
+            else Phase = MountainPhase.Results;
             replayEndedFrame = Time.frameCount;
         }
 
@@ -352,13 +422,15 @@ namespace EchoMountain.Riding
             {
                 if (part == 6)
                 {
-                    int models = RiderCustomization.CharacterNames.Length;
-                    look.character = (look.character + (direction < 0 ? models - 1 : 1)) % models;
+                    int models = RiderCustomization.Roster.Length;
+                    int current = System.Array.IndexOf(RiderCustomization.Roster, look.character);
+                    look.character = RiderCustomization.Roster[(Mathf.Max(0, current) + (direction < 0 ? models - 1 : 1)) % models];
                 }
                 if (part == 7) look.toon = !look.toon;
                 if (part == 8) look.cinemachine = !look.cinemachine;
                 Customization.Set(look);
                 GetComponent<LabRiderVisual>()?.ApplyCustomization(look);
+                menuRider?.Dispose(); menuRider = null;
                 return;
             }
             int count = part < 4 ? RiderCustomization.ColorNames.Length : RiderCustomization.DeckNames.Length;
@@ -376,6 +448,7 @@ namespace EchoMountain.Riding
             }
             Customization.Set(look);
             GetComponent<LabRiderVisual>()?.ApplyCustomization(look);
+                menuRider?.Dispose(); menuRider = null;
         }
 
         public void ToggleSound()
@@ -409,7 +482,10 @@ namespace EchoMountain.Riding
                 headline = Style(44, ink, FontStyle.Bold);
                 eyebrow = Style(15, ice, FontStyle.Bold);
                 copy = Style(19, ink, FontStyle.Normal);
-                button = new GUIStyle(GUI.skin.button) { fontSize = 17, fontStyle = FontStyle.Bold };
+                menuHint = Style(14, MountainUiTheme.Muted, FontStyle.Normal);
+                button = GameSettings.MenuButton();
+                compactButton = MountainUiTheme.Button(12);
+                primaryButton = new GUIStyle(button); primaryButton.normal = button.onNormal;
             }
 
             Matrix4x4 matrix = GUI.matrix;
@@ -419,22 +495,45 @@ namespace EchoMountain.Riding
             float width = Screen.width / scale;
             float height = Screen.height / scale;
 
+            if (ShowSettings)
+            {
+                MountainUiTheme.Backdrop(width, height);
+                DrawSettings(width, height);
+                GUI.color = color; GUI.matrix = matrix; return;
+            }
             if ((customizing && Phase == MountainPhase.Ready) || (hud.IsPaused && hud.ShowCustomization))
             {
+                MountainUiTheme.Backdrop(width, height);
                 DrawCustomization(width, height);
                 GUI.color = color;
                 GUI.matrix = matrix;
                 return;
             }
 
+            if (IsFreeRoam && bootMenu)
+            {
+                DrawBootMenu(width, height);
+                GUI.color = color;
+                GUI.matrix = matrix;
+                return;
+            }
+            if (IsFreeRoam && hud.IsPaused)
+            {
+                GUI.color = color;
+                GUI.matrix = matrix;
+                return;
+            }
             if (Phase == MountainPhase.Riding)
             {
-                LabHud.DrawRidePanel(new Rect(18f, 18f, 326f, IsFreeRoam ? 72f : 98f));
+                courseCopy ??= new GUIStyle(copy) { fontSize = 13, wordWrap = true };
+                scoreCopy ??= new GUIStyle(copy) { fontSize = 30, fontStyle = FontStyle.Bold };
+                LabHud.DrawRidePanel(new Rect(18f, 18f, 360f, IsFreeRoam ? 92f : 98f));
                 if (IsFreeRoam)
                 {
-                    LabHud.RideLabel(new Rect(36f, 28f, 293f, 25f), "SUNSET BASIN   /   FREE ROAM", eyebrow);
-                    LabHud.RideLabel(new Rect(36f, 52f, 293f, 27f),
-                        rider.IsRecovering ? "Recovering…" : DropInName(dropIn), copy);
+                    LabHud.RideLabel(new Rect(36f, 29f, 326f, 32f),
+                        DropInName(dropIn), copy);
+                    LabHud.RideLabel(new Rect(36f, 65f, 324f, 32f),
+                        BasinCourseInfo.Focus(dropIn), courseCopy);
                 }
                 else
                 {
@@ -443,7 +542,7 @@ namespace EchoMountain.Riding
                     Fill(new Rect(38f, 98f, 286f, 5f), new Color(0.18f, 0.26f, 0.32f));
                     Fill(new Rect(38f, 98f, 286f * Progress, 5f), LineColor);
                 }
-                DrawScore(new Rect(width - 344f, 18f, 326f, 148f));
+                DrawScore(new Rect(width - 368f, 18f, 350f, 216f));
             }
             else
             {
@@ -491,76 +590,128 @@ namespace EchoMountain.Riding
             GUI.matrix = matrix;
         }
 
+        private void DrawBootMenu(float width, float height)
+        {
+            if (Time.realtimeSinceStartup < bootReadyAt) { DrawLoading(width, height); return; }
+            float x = width * 0.075f, y = height * 0.08f;
+            DrawVista(new Rect(0f, 0f, width, height));
+            MountainUiTheme.MenuScrim(width, height);
+            var hero = new GUIStyle(headline) { fontSize = 68, fontStyle = FontStyle.BoldAndItalic };
+            GUI.Label(new Rect(x - 3f, y + 10f, 520f, 100f), "ECHO", hero);
+            GUI.Label(new Rect(x - 3f, y + 78f, 520f, 100f), "MOUNTAIN", hero);
+            if (GUI.Button(new Rect(x, y + 235f, 375f, 48f), GameSettings.T("Ride", "Montar"), primaryButton))
+            { bootMenu = false; hud.SetPaused(false); }
+            if (GUI.Button(new Rect(x, y + 291f, 375f, 44f), GameSettings.T("Character gallery", "Galer?a de personajes"), button)) hud.ShowCustomization = true;
+            if (GUI.Button(new Rect(x, y + 403f, 375f, 44f), GameSettings.T("Settings", "Ajustes"), button)) ShowSettings = true;
+            if (GUI.Button(new Rect(x, y + 459f, 375f, 44f), GameSettings.T("Quit", "Salir"), button)) Application.Quit();
+            GUI.enabled = recentRuns.ContainsKey(dropIn);
+            if (GUI.Button(new Rect(x, y + 347f, 375f, 44f), "Replay / " + DropInName(dropIn), button)) StartReplay();
+            GUI.enabled = true;
+            if (!recentRuns.ContainsKey(dropIn)) GUI.Label(new Rect(x, y + 509f, 400f, 22f), "Ride and reset to save a recent replay.", menuHint);
+            GUI.Label(new Rect(x, height - 40f, 430f, 35f), GameSettings.T("One mountain. Your line.", "Una monta?a. Tu camino."), copy);
+        }
+
+        private bool bootMenu;
+        private float bootReadyAt;
+        internal bool BootMenuVisible => bootMenu;
+        private int galleryPage;
+        private Texture2D[] portraits;
+        public void ChooseCharacter(int index)
+        {
+            if ((Phase != MountainPhase.Ready && !(IsFreeRoam && hud.IsPaused)) ||
+                Customization == null || index < 0 || !RiderCustomization.IsAvailable(index)) return;
+            var look = Customization.Look.Copy();
+            look.character = index;
+            Customization.Set(look);
+            GetComponent<LabRiderVisual>()?.ApplyCustomization(look);
+                menuRider?.Dispose(); menuRider = null;
+        }
+
         private void DrawCustomization(float width, float height)
         {
-            float x = (width - 700f) * 0.5f;
-            float y = (height - 680f) * 0.5f;
-            Panel(new Rect(x, y, 700f, 680f), ice);
-            GUI.Label(new Rect(x + 28f, y + 18f, 640f, 28f), "ECHO MOUNTAIN    /    YOUR LOOK", eyebrow);
-            GUI.Label(new Rect(x + 26f, y + 47f, 640f, 64f), "Customize", headline);
-            GUI.Label(new Rect(x + 29f, y + 112f, 630f, 32f), "Choose your rider, colors and camera.", copy);
-            string[] labels = { "Character", "Jacket", "Pants", "Helmet", "Goggles", "Topside", "Underside", "Shading", "Camera" };
-            RiderLook look = Customization.Look;
-            int[] choices = { look.jacket, look.pants, look.helmet, look.goggles, look.topside, look.underside };
-            for (int index = 0; index < labels.Length; index++)
+            float x = (width - 1120f) * 0.5f, y = (height - 660f) * 0.5f;
+            Panel(new Rect(x, y, 1120f, 660f), ice);
+            GUI.Label(new Rect(x + 28f, y + 17f, 850f, 28f), "ECHO MOUNTAIN    /    CHARACTER GALLERY", eyebrow);
+            GUI.Label(new Rect(x + 26f, y + 45f, 850f, 60f), GameSettings.T("Choose your rider", "Elige tu personaje"), headline);
+            galleryBadge ??= Style(11, ice, FontStyle.Bold);
+            galleryName ??= new GUIStyle(copy) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            galleryDescription ??= new GUIStyle(copy) { fontSize = 12, alignment = TextAnchor.MiddleCenter, normal = { textColor = MountainUiTheme.Muted } };
+            customizationTab = (CustomizationTab)GUI.Toolbar(new Rect(x + 28f, y + 112f, 745f, 32f), (int)customizationTab,
+                new[] { "Riders", "Board Customizer" }, button);
+            if (customizationTab == CustomizationTab.Riders)
             {
-                float row = y + 156f + 49f * index;
-                int part = index == 0 ? 6 : index <= 6 ? index - 1 : index;
-                GUI.Label(new Rect(x + 29f, row + 8f, 135f, 31f), labels[index], copy);
-                if (GUI.Button(new Rect(x + 176f, row, 45f, 39f), "<", button)) ChooseLookPart(part, -1);
-                string name = part == 6 ? RiderCustomization.CharacterNames[look.character]
-                    : part == 7 ? (look.toon ? "Toon" : "Soft lighting")
-                    : part == 8 ? (look.cinemachine ? "Cinemachine" : "Echo chase")
-                    : part < 4 ? RiderCustomization.ColorNames[choices[part]] : RiderCustomization.DeckNames[choices[part]];
-                GUI.Label(new Rect(x + 239f, row + 8f, 205f, 30f), name, copy);
-                if (GUI.Button(new Rect(x + 451f, row, 45f, 39f), ">", button)) ChooseLookPart(part, 1);
-                if (part >= 6) continue;
-                Color swatch = part < 4 ? RiderCustomization.Colors[choices[part]] : RiderCustomization.DeckColors[choices[part]];
-                Fill(new Rect(x + 535f, row + 3f, 120f, 33f), swatch);
-                if (part >= 4)
-                    Fill(new Rect(x + 585f, row + 3f, 19f, 33f), RiderCustomization.DeckAccents[choices[part]]);
+            int count = RiderCustomization.Roster.Length;
+            if (portraits == null) portraits = new Texture2D[RiderCustomization.CharacterModels.Length];
+            const int perPage = 8;
+            int pages = (count + perPage - 1) / perPage;
+            for (int slot = 0; slot < perPage; slot++)
+            {
+                int rosterIndex = galleryPage * perPage + slot;
+                if (rosterIndex >= count) break;
+                int index = RiderCustomization.Roster[rosterIndex];
+                float cx = x + 28f + (slot % 4) * 191f, cy = y + 156f + (slot / 4) * 207f;
+                bool selected = Customization.Look.character == index;
+                MountainUiTheme.Glass(new Rect(cx - 3f, cy - 3f, 180f, 202f), selected, false);
+                if (!portraits[index]) portraits[index] = Resources.Load<Texture2D>("Characters/Portraits/" + index);
+                if (GUI.Button(new Rect(cx, cy, 174f, 196f), GUIContent.none, button)) ChooseCharacter(index);
+                if (portraits[index]) MountainUiTheme.Preview(new Rect(cx + 3f, cy + 3f, 168f, 149f), portraits[index]);
+                if (selected) GUI.Label(new Rect(cx + 8f, cy + 5f, 158f, 20f), "SELECTED", galleryBadge);
+                GUI.Label(new Rect(cx + 2f, cy + 151f, 170f, 22f), RiderCustomization.CharacterNames[index], galleryName);
+                GUI.Label(new Rect(cx + 2f, cy + 173f, 170f, 22f), RiderCustomization.CharacterDescriptions[index], galleryDescription);
             }
-            GUI.Label(new Rect(x + 29f, y + 620f, 440f, 29f), Customization.Notice, eyebrow);
-            if (GUI.Button(new Rect(x + 525f, y + 620f, 130f, 43f), "Done", button))
+            if (GUI.Button(new Rect(x + 28f, y + 593f, 135f, 40f), "< Previous", button)) galleryPage = (galleryPage + pages - 1) % pages;
+            GUI.Label(new Rect(x + 185f, y + 600f, 380f, 30f), "Page " + (galleryPage + 1) + " / " + pages + "    /    " + count + " riders", copy);
+            if (GUI.Button(new Rect(x + 610f, y + 593f, 135f, 40f), "Next >", button)) galleryPage = (galleryPage + 1) % pages;
+            }
+            else DrawBoardDraft(x, y);
+            float sx = x + 810f;
+            if (customizationTab == CustomizationTab.BoardCustomizer)
             {
+                var area = new Rect(x + 590f, y + 155f, 500f, 400f);
+                boardPreview ??= new BoardPreview(transform);
+                boardPreview.HandleInput(area);
+                MountainUiTheme.Preview(area, boardPreview.Texture);
+                GUI.Label(new Rect(area.x, area.yMax + 6f, 420f, 25f), "Drag to rotate board", eyebrow);
+            }
+            else DrawEquipped(new Rect(sx, y + 90f, 270f, 450f));
+            if (GUI.Button(new Rect(sx, y + 585f, 270f, 48f), GameSettings.T("Done", "Listo"), primaryButton))
+            {
+                Customization.Set(Customization.Look.Copy());
                 customizing = false;
                 hud.ShowCustomization = false;
             }
         }
 
+        private GUIStyle compactButton, trickCopy;
+        private GUIStyle courseCopy, scoreCopy, galleryName, galleryDescription, galleryBadge;
+
         private void DrawScore(Rect rect)
         {
             LabHud.DrawRidePanel(rect);
             LabHud.RideLabel(new Rect(rect.x + 17f, rect.y + 10f, 175f, 24f), "TRICK SCORE", eyebrow);
-            if (GUI.Button(new Rect(rect.x + 223f, rect.y + 11f, 86f, 29f), hud.IsPaused ? "Resume" : "Pause"))
+            if (GUI.Button(new Rect(rect.x + 244f, rect.y + 11f, 90f, 29f), hud.IsPaused ? "Resume >" : "Pause II", compactButton))
                 hud.SetPaused(!hud.IsPaused);
-            string chain = Tricks.Chain > 0 ? $"      ×{Tricks.Multiplier:0.00}  {Tricks.ChainTime:0.0}s" : "";
             string target = IsPractice ? $" / {PracticeGoal:N0}" : "";
-            LabHud.RideLabel(new Rect(rect.x + 17f, rect.y + 39f, 291f, 30f), $"{Tricks.Points:N0}{target} pts{chain}", copy);
+            LabHud.RideLabel(new Rect(rect.x + 17f, rect.y + 39f, 222f, 42f), $"{Tricks.Points:N0}{target} pts", scoreCopy);
 
-            string feedback;
-            if (rider.IsGrinding)
-            {
-                feedback = "Grinding   /   Pop to exit";
-            }
-            else if (Tricks.IsAirborne && (Tricks.PendingPoints > 0 || Tricks.CurrentGrab != BoardGrab.None || Mathf.Abs(Tricks.Rotation) >= 15f || Mathf.Abs(Tricks.FlipRotation) >= 15f))
-            {
-                string grab = Tricks.CurrentGrab == BoardGrab.None ? "" : $" {Tricks.CurrentGrab}";
-                string move = Mathf.Abs(Tricks.FlipRotation) < 15f ? $"{Mathf.Abs(Tricks.Rotation):F0}°"
-                    : Tricks.FlipRotation > 0f ? "Frontflip" : "Backflip";
-                feedback = $"{move}{grab}   /   {Tricks.PendingPoints} pending";
-            }
-            else
-            {
-                feedback = Tricks.FeedbackTime > 0f ? Tricks.Feedback : "Land a trick to bank points.";
-            }
-            LabHud.RideLabel(new Rect(rect.x + 17f, rect.y + 78f, 295f, 32f), feedback, copy);
-            SoundButton(new Rect(rect.x + 215f, rect.y + 110f, 94f, 27f));
+            string feedback = rider.IsGrinding ? "Grinding / Pop to exit" : Tricks.IsAirborne
+                ? $"{Tricks.LiveName}\nAIR {Tricks.AirTime:0.00}s / {Tricks.PendingPoints:N0} pending"
+                : Tricks.FeedbackTime > 0f ? Tricks.Feedback : "Land a trick to bank points.";
+            trickCopy ??= new GUIStyle(copy) { fontSize = 15, wordWrap = true };
+            LabHud.RideLabel(new Rect(rect.x + 17f, rect.y + 88f, 316f, 60f), feedback, trickCopy);
+            SoundButton(new Rect(rect.x + 244f, rect.y + 46f, 90f, 27f));
+            var meter = new Rect(rect.x + 17f, rect.y + 159f, rect.width - 34f, 32f);
+            Fill(meter, MountainUiTheme.Canvas);
+            Fill(new Rect(meter.x, meter.y, meter.width * Mathf.Clamp01(Tricks.ChainTime / 8f), meter.height),
+                MountainUiTheme.Teal * 0.65f);
+            Fill(new Rect(meter.x, meter.yMax - 2f, meter.width, 2f), ice);
+            LabHud.RideLabel(new Rect(meter.x + 8f, meter.y + 3f, meter.width - 10f, 26f),
+                $"{Tricks.Multiplier:0.0}x MULTIPLIER", eyebrow);
         }
 
         private void SoundButton(Rect rect)
         {
-            if (GUI.Button(rect, SoundEnabled ? "Sound on" : "Sound off")) ToggleSound();
+            if (GUI.Button(rect, SoundEnabled ? "Sound on" : "Sound off", compactButton)) ToggleSound();
         }
 
         private void DrawRecords(float x, float y)
@@ -592,8 +743,7 @@ namespace EchoMountain.Riding
 
         private void Panel(Rect rect, Color accent)
         {
-            Fill(rect, panel);
-            Fill(new Rect(rect.x, rect.y, rect.width, 4f), accent);
+            MountainUiTheme.Glass(rect, true);
         }
 
         private static void Fill(Rect rect, Color tint)
