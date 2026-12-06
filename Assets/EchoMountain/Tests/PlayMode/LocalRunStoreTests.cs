@@ -68,7 +68,25 @@ namespace EchoMountain.Tests
             Assert.That(File.ReadAllText(r2Path + ".bak"), Is.EqualTo(earlierRecords));
             Assert.That(File.ReadAllText(r3Path), Is.EqualTo(earlierRecords));
             Assert.That(File.ReadAllText(r4Path), Is.EqualTo(earlierRecords));
-            Assert.That(LocalRunStore.RulesVersion, Is.EqualTo(5));
+            Assert.That(LocalRunStore.RulesVersion, Is.EqualTo(7));
+        }
+
+        [Test]
+        public void FasterForgivingRulesKeepPreferencesAndPreserveOldRecordsSeparately()
+        {
+            var earlier = new LocalRunStore(path);
+            Assert.That(earlier.SetPreferences(false, MountainLine.Summit));
+            Assert.That(earlier.Finish(MountainLine.Summit, true, 20f, 40f, 600, "previous"));
+            earlier.Data.rulesVersion = 5;
+            string json = JsonUtility.ToJson(earlier.Data);
+            string previous = Path.Combine(directory, "runs-glacier-pass-c2-r5.json");
+            File.WriteAllText(previous, json);
+            var updated = LocalRunStore.OpenDirectory(directory);
+            Assert.That(updated.Data.rulesVersion, Is.EqualTo(7));
+            Assert.That(updated.Data.sound, Is.False);
+            Assert.That(updated.Data.selectedLine, Is.EqualTo(MountainLine.Summit));
+            Assert.That(updated.Record(MountainLine.Summit, true).finishes, Is.Zero);
+            Assert.That(File.ReadAllText(previous), Is.EqualTo(json));
         }
 
         [Test]
@@ -80,7 +98,7 @@ namespace EchoMountain.Tests
             Assert.That(earlier.Finish(MountainLine.Summit, true, 20f, 40f, 300, "test"));
             earlier.Data.courseVersion = 1;
             string earlierJson = JsonUtility.ToJson(earlier.Data);
-            string previous = Path.Combine(directory, "runs-glacier-pass-c1-r5.json");
+            string previous = Path.Combine(directory, $"runs-glacier-pass-c1-r{LocalRunStore.RulesVersion}.json");
             File.WriteAllText(previous, earlierJson);
 
             var updated = LocalRunStore.OpenDirectory(directory);

@@ -126,17 +126,17 @@ namespace EchoMountain.Riding
             float controlTop = bottomHudHeight - (rows * 23f + 49f);
             DrawRidePanel(new Rect(18f, controlTop, pad ? 370f : 284f, rows * 23f + 31f));
             RideLabel(new Rect(32f, controlTop + 8f, 270f, 22f), "RIDE CONTROLS", title);
-            Control(0, pad ? "L STICK" : "A / D", "Steer");
-            Control(1, pad ? "LT" : "S", "Brake");
-            Control(2, pad ? "A" : "SPACE", "Pop");
-            Control(3, pad ? "B" : "R", "Reset");
-            Control(4, pad ? "START" : "ESC", "Pause");
+            Control(0, pad ? "L STICK" : LabRideControls.SteerKeys, "Steer");
+            Control(1, pad ? "LT" : LabRideControls.BrakeKeys, "Brake (ground)");
+            Control(2, pad ? "A" : LabRideControls.PopKeys, "Pop");
             if (ShowTricks)
             {
-                Control(5, pad ? "R STICK L/R" : "Z / C", "Spin in the air");
-                Control(6, pad ? "R STICK U/D" : "W / X", "Frontflip / Backflip");
-                Control(7, pad ? "RB / LB" : "Q / E", "Indy / Melon");
+                Control(3, pad ? "R STICK U/D" : LabRideControls.FlipKeys, "Frontflip / Backflip");
+                Control(4, pad ? "R STICK L/R" : LabRideControls.SpinKeys, "Spin in the air");
+                Control(5, pad ? "RB / LB" : LabRideControls.GrabKeys, "Indy / Melon");
             }
+            Control(ShowTricks ? 6 : 3, pad ? "B" : LabRideControls.ResetKeys, "Reset");
+            Control(ShowTricks ? 7 : 4, pad ? "START" : LabRideControls.PauseKeys, "Pause");
             void Control(int row, string key, string action)
             {
                 float keyWidth = pad ? 112f : 64f;

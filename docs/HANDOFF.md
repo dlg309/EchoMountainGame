@@ -1,5 +1,27 @@
 # Handoff
 
+### 2026-12-05 - Higher pop for flips at 25 HUD km/h
+
+- MountainRun now applies jumpStrengthMultiplier 1.6; LabRider uses PopImpulse for both snow and rail takeoffs (6.72 m/s from serialized 4.2). Per-pop clean-impact budget is clamped to 5.5-7.5 m/s so the intended normal jump can land cleanly; other clean/Recover/Bail gates retained. r7 records separate the taller-jump preset and reuse existing preference migration.
+- Tests added: flat-snow 25/35 HUD km/h front/back flips with real Free Roam crash hull, measured rise/airtime/pitch/landing/one bank. Uses existing half-speed HUD conversion, so 25 displayed km/h means 13.889 world m/s. Ordinary jump remains usable below that speed. Diagnostic 1x pop remains unchanged.
+- Initial full run 123/124: all four target-speed flips Clean/300 (25: ~2.18 m rise / 1.333 s / +/-364.7 degrees; 35: 2.153 m / 1.317 s). Only old z=291 box takeoff overshot; test now pops 15 m before the box (z=285), retaining all physical grind/scoring checks. No runtime changes after target-speed results.
+- Final checks: graphical full 124/124 passed, zero failed/skipped, runner exit 0. Build succeeded, exit 0. Exact-player menu/Ride/Pause and retained HUD inspected; player log has no startup Exception/Error/Crash matches. Evidence: %TEMP%/EchoMountain-HigherPop-Dec05 (final.xml/log, build.log, player.log).
+- Next: physical feel review in C:/EchoMountainBuilds/V3-HigherPop-Dec05/EchoMountain.exe, PID 4432, left paused. LabRider.cs pop property open in the existing VS Code workspace. Earlier controls/speed/forgiving-landing source work, builds and records preserved; branch v3/asset-and-riding-refresh, base 6a0451a plus uncommitted changes.
+
+### 2026-12-05 - Faster riding and more forgiving trick landings
+
+- Same VS Code project/branch/base, with previous ergonomic-control work preserved. MountainRun applies tunable 1.15x SpeedMultiplier; LabRider scales slope driving/resistance and reciprocal drag. Diagnostics retain the 1x baseline unless configured. No velocity multiplication each frame or HUD-only speed change.
+- LabLandingRules accepts bounded rotation-based forgiveness; LabRider passes the same value through support landings and tilted collisions. At full assist the recovery limits are upright >=0.45, travel alignment >=0.15 (or lateral speed <=5 m/s), impact <=12 m/s (14 for aligned glancing impacts) and residual spin <=16 rad/s. Clean criteria unchanged; real inverted/severe cases still bail. r6 record book preserves older files/preferences.
+- Checked: graphical full PlayMode 119/119 passed with zero failed/skipped; speed fixture ratio 1.1500 and braking, seeded 60-degree double-flip Recover/one bank, severe bail limits, old records/preferences and prior regressions all passed. Build succeeded, exit 0. Evidence: %TEMP%/EchoMountain-Speed-Landings-Dec05 (full.xml/log, build.log, player.log).
+- Next: physical feel review in C:/EchoMountainBuilds/V3-Faster-Forgiving-Dec05/EchoMountain.exe, PID 28128, left paused after exact-player menu/Ride/Pause and retained HUD inspection. No startup Exception/Error/Crash matches in player log. Landing rules open in VS Code; prior players/build folders/records retained. Branch v3/asset-and-riding-refresh, base 6a0451a plus uncommitted work.
+
+### 2026-12-05 - Ergonomic ride and air controls
+
+- Workspace is the existing VS Code project C:/Users/diego/OneDrive/Documents/EchoMountainGame. Branch v3/asset-and-riding-refresh, base 6a0451a; no original dirty changes or Unity editor/lock at start.
+- Changed: LabRideControls resolves grounded brake versus airborne pitch/spin/grabs, LabRider refreshes held state after physics support changes, LabHud uses shared key labels. W/S, Q/E and J/L replace W/X, Z/C and Q/E; gamepad layout and continuous trick mechanics retained. README and relevant integration inputs updated.
+- Checked: graphical focused 54/54 (controls.xml/log), full 108/108 (full.xml/log), Windows build exit 0 (build.log), exact-player rendered eight-row HUD and mouse Ride/Pause. Evidence: %TEMP%/EchoMountain-Ergonomic-Dec05. No startup Exception/Error/Crash matches in the inspected player log.
+- Next: physical keyboard/gamepad feel review in C:/EchoMountainBuilds/V3-ErgonomicControls-Dec05/EchoMountain.exe, left paused (PID 1348). Original CornerHUD player and all older build folders preserved. Input mapping script open in the existing VS Code window. No commit made.
+
 ### 2026-12-05 - Corner speedometer and fullscreen HUD scaling
 
 - Changed: cached antialiased quarter-circle slate gauge, quarter-sweep tick scale, cyan SPEED label, local-transform amber needle and lower-corner digital readout. Preserved half-speed display conversion. Removed extra objective heading/recovery text so the card contains only drop-in name and focus; score/buttons and keycap controls retained.

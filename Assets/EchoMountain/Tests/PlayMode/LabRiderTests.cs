@@ -97,6 +97,60 @@ namespace EchoMountain.Tests
         }
 
         [UnityTest]
+        public IEnumerator FasterPresetRaisesActualSlopeSpeedByFifteenPercentAndStillBrakes()
+        {
+            float capture = Time.captureDeltaTime;
+            var background = InputSystem.settings.backgroundBehavior;
+            var routing = InputSystem.settings.editorInputBehaviorInPlayMode;
+            Time.captureDeltaTime = Time.fixedDeltaTime;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var slope = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            slope.transform.SetPositionAndRotation(Vector3.up * 30f, Quaternion.Euler(15f, 0f, 0f));
+            slope.transform.localScale = new Vector3(50f, 1f, 250f);
+            var boards = new GameObject[2];
+            var riders = new LabRider[2];
+            var bodies = new Rigidbody[2];
+            try
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    boards[i] = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    boards[i].transform.SetPositionAndRotation(slope.transform.position +
+                        slope.transform.rotation * new Vector3(i == 0 ? -4f : 4f, 0.64f, -40f), slope.transform.rotation);
+                    boards[i].transform.localScale = new Vector3(0.55f, 0.2f, 1.25f);
+                    bodies[i] = boards[i].AddComponent<Rigidbody>();
+                    riders[i] = boards[i].AddComponent<LabRider>();
+                    riders[i].SpeedMultiplier = i == 0 ? 1f : 1.15f;
+                    typeof(LabRider).GetField("quadraticDrag", System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.NonPublic).SetValue(riders[i], 0.0057f);
+                }
+                for (int i = 0; i < 45; i++) yield return null;
+                foreach (var body in bodies) body.linearVelocity = Vector3.zero;
+                for (int i = 0; i < 240; i++) yield return null;
+                float original = Vector3.Dot(bodies[0].linearVelocity, slope.transform.forward);
+                float faster = Vector3.Dot(bodies[1].linearVelocity, slope.transform.forward);
+                Debug.Log($"Speed preset: baseline={original:F3} m/s, faster={faster:F3} m/s, ratio={faster / original:F4}");
+                Assert.That(original, Is.GreaterThan(5f));
+                Assert.That(faster / original, Is.EqualTo(1.15f).Within(0.015f));
+                foreach (var rider in riders) Assert.That(rider.IsGrounded);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.S));
+                for (int i = 0; i < 240; i++) yield return null;
+                foreach (var body in bodies) Assert.That(body.linearVelocity.magnitude, Is.LessThan(0.2f));
+            }
+            finally
+            {
+                foreach (var board in boards) if (board) { board.SetActive(false); Object.Destroy(board); }
+                Object.Destroy(slope);
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = routing;
+                Time.captureDeltaTime = capture;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GroundedBoardCanPopAndLeaveSurface()
         {
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -481,6 +535,59 @@ namespace EchoMountain.Tests
             Assert.That(LabLandingRules.Evaluate(0.93f, 0.1f, 12f, 2f, 2f, 3), Is.EqualTo(LandingOutcome.Bail));
             Assert.That(LabLandingRules.Evaluate(0.95f, 0.95f, 8f, 2f, 0.5f, 0), Is.EqualTo(LandingOutcome.Bail));
             Assert.That(LabLandingRules.Evaluate(float.NaN, 0.95f, 8f, 2f, 0.5f, 3), Is.EqualTo(LandingOutcome.Bail));
+        }
+
+        [TestCase(0.5f, 0.35f, 18f, 11f, 14f, LandingOutcome.Recover)]
+        [TestCase(0.9f, -0.6f, 20f, 10f, 12f, LandingOutcome.Recover)]
+        [TestCase(0.95f, 0.95f, 20f, 13f, 1f, LandingOutcome.Recover)]
+        [TestCase(-0.5f, 0.9f, 18f, 5f, 5f, LandingOutcome.Bail)]
+        [TestCase(0.4f, 0.9f, 18f, 5f, 5f, LandingOutcome.Bail)]
+        [TestCase(0.8f, 0f, 20f, 5f, 8f, LandingOutcome.Bail)]
+        [TestCase(0.9f, 0.8f, 20f, 20f, 5f, LandingOutcome.Bail)]
+        [TestCase(0.9f, 0.8f, 20f, 8f, 20f, LandingOutcome.Bail)]
+        public void TrickLandingsCanRecoverTiltAndResidualRotationButStillRejectSevereCrashes(
+            float upright, float alignment, float speed, float impact, float spin, LandingOutcome expected)
+        {
+            Assert.That(LabLandingRules.Evaluate(upright, alignment, speed, impact, spin, 2), Is.EqualTo(LandingOutcome.Bail));
+            Assert.That(LabLandingRules.Evaluate(upright, alignment, speed, impact, spin, 2, 1f), Is.EqualTo(expected));
+        }
+
+        [UnityTest]
+        public IEnumerator TiltedTouchdownAfterMultipleTricksRecoversAndBanksOnce()
+        {
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = Vector3.up * 20f;
+            floor.transform.localScale = new Vector3(50f, 1f, 50f);
+            var board = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            board.transform.position = Vector3.up * 20.64f;
+            board.transform.localScale = new Vector3(0.55f, 0.2f, 1.25f);
+            var body = board.AddComponent<Rigidbody>();
+            var rider = board.AddComponent<LabRider>();
+            var score = new TrickScore();
+            typeof(LabRider).GetMethod("EnableTricks", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic).Invoke(rider, new object[] { score });
+            try
+            {
+                for (int i = 0; i < 35; i++) yield return new WaitForFixedUpdate();
+                Assert.That(rider.IsGrounded);
+                body.position = Vector3.up * 22.5f;
+                body.rotation = Quaternion.Euler(60f, 0f, 0f);
+                body.linearVelocity = Vector3.forward * 6f;
+                for (int i = 0; i < 4; i++) yield return new WaitForFixedUpdate();
+                // Seed a completed double flip so this isolates touchdown/collision routing.
+                score.SampleAir(0f, BoardGrab.Indy, 0.2f);
+                typeof(TrickScore).GetMethod("SampleFlip", System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic).Invoke(score, new object[] { 720f });
+                for (int i = 0; i < 90 && rider.LandingCount == 0; i++) yield return new WaitForFixedUpdate();
+                Assert.That(rider.LastLanding, Is.EqualTo(LandingOutcome.Recover));
+                Assert.That(score.Points, Is.GreaterThanOrEqualTo(300));
+                int banked = score.Points;
+                for (int i = 0; i < 20; i++) yield return new WaitForFixedUpdate();
+                Assert.That(rider.LandingCount, Is.EqualTo(1));
+                Assert.That(score.Points, Is.EqualTo(banked));
+                Assert.That(rider.IsRecovering, Is.False);
+            }
+            finally { board.SetActive(false); Object.Destroy(board); Object.Destroy(floor); }
         }
 
         [UnityTest]

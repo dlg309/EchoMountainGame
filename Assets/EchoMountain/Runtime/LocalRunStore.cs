@@ -45,10 +45,10 @@ namespace EchoMountain.Riding
     {
         public const string Course = "glacier-pass";
         public const int CourseVersion = 2;
-        public const int RulesVersion = 5;
+        public const int RulesVersion = 7;
         public const string Assist = "balanced-lab-v1";
         public const int Schema = 1;
-        public const string FileName = "runs-glacier-pass-c2-r5.json";
+        public const string FileName = "runs-glacier-pass-c2-r7.json";
         private const int MaximumBytes = 65536;
         private readonly string path;
         private bool readOnly;
@@ -81,6 +81,17 @@ namespace EchoMountain.Riding
 
             bool previousBook = File.Exists(Path.Combine(directory, "runs-v1.json")) ||
                 File.Exists(Path.Combine(directory, "runs-glacier-pass-c1-r2.json"));
+            for (int version = RulesVersion - 1; version >= 3; version--)
+            {
+                string previousPath = Path.Combine(directory, $"runs-glacier-pass-c{CourseVersion}-r{version}.json");
+                previousBook |= File.Exists(previousPath) || File.Exists(previousPath + ".bak");
+                if (!TryRead(previousPath, out var old, out _, version, CourseVersion) &&
+                    !TryRead(previousPath + ".bak", out old, out _, version, CourseVersion)) continue;
+                store.Data.sound = old.sound;
+                store.Data.selectedLine = old.selectedLine;
+                store.Notice = "Updated riding rules. Earlier records are kept separately.";
+                return store;
+            }
             for (int version = RulesVersion; version >= 3; version--)
             {
                 string previousPath = Path.Combine(directory, $"runs-glacier-pass-c1-r{version}.json");

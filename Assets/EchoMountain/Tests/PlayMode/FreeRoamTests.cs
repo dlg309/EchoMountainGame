@@ -220,8 +220,10 @@ namespace EchoMountain.Tests
             }
 
             run.MoveToDropIn(2);
-            for (int i = 0; i < 530 && body.position.z < 291f; i++) yield return new WaitForFixedUpdate();
-            Assert.That(body.position.z, Is.GreaterThanOrEqualTo(291f));
+            // The taller pop needs an earlier approach to descend onto this short box.
+            float takeoffZ = rail.start.z - 15f;
+            for (int i = 0; i < 530 && body.position.z < takeoffZ; i++) yield return new WaitForFixedUpdate();
+            Assert.That(body.position.z, Is.GreaterThanOrEqualTo(takeoffZ));
             Assert.That(rider.IsGrounded);
             rider.RequestJump();
             for (int i = 0; i < 140 && !rider.IsGrinding; i++) yield return new WaitForFixedUpdate();
@@ -253,6 +255,8 @@ namespace EchoMountain.Tests
             yield return LoadBasin();
             var map = FindInBasin<FreeRoamMap>();
             var rider = FindInBasin<LabRider>();
+            // Keep this historical r5 handling benchmark at its original speed preset.
+            rider.SpeedMultiplier = 1f;
             var body = rider.GetComponent<Rigidbody>();
             var visual = rider.GetComponent<LabRiderVisual>();
             var camera = FindInBasin<LabCamera>();

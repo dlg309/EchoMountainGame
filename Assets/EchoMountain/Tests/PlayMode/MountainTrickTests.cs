@@ -15,7 +15,8 @@ namespace EchoMountain.Tests
     {
         private Scene loaded;
         private static readonly int[] Spins = { 180, 360 };
-        private static readonly string[] Flips = { "Frontflip", "Backflip", "Late flip", "Downhill frontflip" };
+        private static readonly string[] Flips = { "Frontflip", "Backflip", "Keyboard backflip", "Late flip", "Downhill frontflip" };
+        private static readonly string[] SpeedFlips = { "25 Frontflip", "25 Backflip", "35 Frontflip", "35 Backflip" };
 
         [UnityTearDown]
         public IEnumerator UnloadCourse()
@@ -72,7 +73,7 @@ namespace EchoMountain.Tests
                 for (int frame = 0; frame < 65; frame++) yield return null;
                 Assert.That(rider.IsGrounded, Is.True);
 
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space, Key.Q));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space, Key.J));
                 for (int frame = 0; frame < 21; frame++) yield return null;
                 Assert.That(run.Tricks.IsAirborne, Is.True);
                 Assert.That(run.Tricks.PendingPoints, Is.EqualTo(80));
@@ -171,16 +172,17 @@ namespace EchoMountain.Tests
                 body.linearVelocity = slope * (Vector3.forward * 4f);
 
                 bool late = trick == "Late flip";
-                bool back = trick == "Backflip";
-                if (back)
+                bool back = trick == "Backflip" || trick == "Keyboard backflip";
+                if (trick == "Backflip")
                     InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.down }.WithButton(GamepadButton.South));
                 else
-                    InputSystem.QueueStateEvent(keyboard, late ? new KeyboardState(Key.Space) : new KeyboardState(Key.Space, Key.W));
+                    InputSystem.QueueStateEvent(keyboard, late ? new KeyboardState(Key.Space) : new KeyboardState(Key.Space, back ? Key.S : Key.W));
 
                 float rotation = 0f;
                 for (int frame = 0; frame < 110 && rider.LandingCount == 0; frame++)
                 {
-                    if (late && frame == 33) InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                    // Keep the late attempt late relative to the taller gameplay pop.
+                    if (late && frame == 65) InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
                     yield return null;
                     if (rider.LandingCount != 0) break;
                     Assert.That(run.Tricks.Points, Is.Zero);
@@ -231,6 +233,82 @@ namespace EchoMountain.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator FlatSnowPopCompletesFlipAtDisplayedSpeed([ValueSource(nameof(SpeedFlips))] string attempt)
+        {
+            float displayedKmh = attempt.StartsWith("25") ? 25f : 35f;
+            bool back = attempt.EndsWith("Backflip");
+            float capture = Time.captureDeltaTime;
+            var background = InputSystem.settings.backgroundBehavior;
+            var routing = InputSystem.settings.editorInputBehaviorInPlayMode;
+            Time.captureDeltaTime = Time.fixedDeltaTime;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var flat = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Vector3 start = new(0f, 300.63f, 185f);
+            flat.transform.position = new Vector3(0f, 300f, 210f);
+            flat.transform.localScale = new Vector3(50f, 1f, 150f);
+            try
+            {
+                yield return EditorSceneManager.LoadSceneAsyncInPlayMode(FreeRoamMap.ScenePath,
+                    new LoadSceneParameters(LoadSceneMode.Additive));
+                loaded = SceneManager.GetSceneByPath(FreeRoamMap.ScenePath);
+                yield return null;
+                var board = GameObject.Find("Diagnostic board");
+                var rider = board.GetComponent<LabRider>();
+                var run = board.GetComponent<MountainRun>();
+                var body = board.GetComponent<Rigidbody>();
+                rider.SetSpawn(start, Quaternion.identity);
+                for (int frame = 0; frame < 40; frame++) yield return null;
+                Assert.That(rider.IsGrounded);
+                Assert.That(rider.PopMultiplier, Is.EqualTo(1.6f));
+                // Use the player's displayed units, including the existing HUD conversion.
+                body.linearVelocity = Vector3.forward * (displayedKmh / LabHud.DisplaySpeed(3.6f));
+                Assert.That(LabHud.DisplaySpeed(rider.SpeedKmh), Is.EqualTo(displayedKmh).Within(0.01f));
+                float takeoffHeight = body.position.y, peak = takeoffHeight, pitch = 0f, airtime = 0f;
+                uint resets = rider.ResetCount;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space, back ? Key.S : Key.W));
+                for (int frame = 0; frame < 180 && rider.LandingCount == 0; frame++)
+                {
+                    yield return null;
+                    peak = Mathf.Max(peak, body.position.y);
+                    if (!rider.IsGrounded) airtime += Time.fixedDeltaTime;
+                    if (Mathf.Abs(run.Tricks.FlipRotation) > Mathf.Abs(pitch)) pitch = run.Tricks.FlipRotation;
+                    if (Mathf.Abs(pitch) > 300f) InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                }
+                Debug.Log($"Flat pop {attempt}: rise={peak - takeoffHeight:F3} m, air={airtime:F3} s, pitch={pitch:F1}, landing={rider.LastLanding}, points={run.Tricks.Points}");
+                Assert.That(peak - takeoffHeight, Is.GreaterThan(1.8f));
+                Assert.That(airtime, Is.GreaterThan(1.1f));
+                Assert.That(pitch * (back ? -1f : 1f), Is.InRange(335f, 385f));
+                Assert.That(rider.LandingCount, Is.EqualTo(1));
+                Assert.That(rider.LastLanding, Is.Not.EqualTo(LandingOutcome.Bail));
+                Assert.That(run.Tricks.Points, Is.GreaterThanOrEqualTo(150));
+                int banked = run.Tricks.Points;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+                for (int frame = 0; frame < 20; frame++) yield return null;
+                Assert.That(rider.ResetCount, Is.EqualTo(resets));
+                Assert.That(rider.LandingCount, Is.EqualTo(1));
+                Assert.That(run.Tricks.Points, Is.EqualTo(banked));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = routing;
+                Time.captureDeltaTime = capture;
+                Object.Destroy(flat);
+            }
+        }
+
+        [Test]
+        public void TallerPopImpactBudgetStillRequiresAnUprightAlignedLanding()
+        {
+            Assert.That(LabLandingRules.Evaluate(0.98f, 0.95f, 14f, 6.6f, 0.5f, 3), Is.EqualTo(LandingOutcome.Recover));
+            Assert.That(LabLandingRules.Evaluate(0.98f, 0.95f, 14f, 6.6f, 0.5f, 3, 0.5f, 7.1f), Is.EqualTo(LandingOutcome.Clean));
+            Assert.That(LabLandingRules.Evaluate(-0.5f, 0.95f, 14f, 6.6f, 0.5f, 3, 0.5f, 7.1f), Is.EqualTo(LandingOutcome.Bail));
+        }
+
         [Test]
         public void RecoverableSpinAndGrabBanksReducedPointsOnce()
         {
@@ -271,8 +349,8 @@ namespace EchoMountain.Tests
                 Assert.That(run.Phase, Is.EqualTo(MountainPhase.Riding));
                 Assert.That(rider.IsGrounded, Is.True);
 
-                var grab = target == 180 ? Key.Q : Key.E;
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space, Key.C, grab));
+                var grab = target == 180 ? Key.J : Key.L;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space, Key.E, grab));
                 bool released = false;
                 float lastRotation = 0f;
                 int airborneFrames = 0;

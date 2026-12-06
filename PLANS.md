@@ -51,6 +51,18 @@
 - Next: physical keyboard/gamepad, listening, performance and three-run acceptance. Final r2 menu, settings without portrait, gallery descriptions, riding HUD and mouse pause navigation were inspected. Player left paused (PID 6328); no physical riding acceptance claimed. Existing working changes and older players are preserved; no commit made.
 
 
+### 2026-12-05 - Higher jump checkpoint
+
+Gameplay pop is 1.6x (6.72 m/s), with bounded clean-impact headroom and unchanged diagnostic base/gravity/rotation rates. At 25 displayed km/h, actual front/back flat-snow flips both landed Clean/300 with ~2.18 m rise and 1.333 s air; both passed at 35. Final graphical suite passed 124/124 after moving the old short-box takeoff earlier for the new arc. r7 keeps new records separate. Windows build exited 0; exact menu/Ride/Pause/HUD inspected. Candidate C:/EchoMountainBuilds/V3-HigherPop-Dec05/EchoMountain.exe left paused for physical review. See docs/QA.md and %TEMP%/EchoMountain-HigherPop-Dec05.
+
+### 2026-12-05 - Faster, more forgiving riding checkpoint
+
+1.15x actual riding preset and bounded rotation-based trick recovery are implemented, with the same assist in supported landings and tilted collisions. Graphical full suite passed 119/119; matched slope speed ratio 1.1500, brakes stop, seeded tilted double-flip recovers/banks once, severe crashes still bail. Separate r6 records preserve old files/preferences. Windows build exited 0; exact menu/Ride/Pause/HUD inspected. Candidate C:/EchoMountainBuilds/V3-Faster-Forgiving-Dec05/EchoMountain.exe is paused for physical feel review. Evidence: docs/QA.md and %TEMP%/EchoMountain-Speed-Landings-Dec05.
+
+### 2026-12-05 - Ergonomic control checkpoint
+
+W/S pitch, Q/E yaw and J/L grabs now share support-aware input routing and HUD labels; S brakes only while grounded. Continuous combinations and existing controller mappings retained. Graphical focused 54/54 and full 108/108 passed; Windows build exited 0 and exact-player controls HUD/mouse Ride/Pause inspected. Candidate: C:/EchoMountainBuilds/V3-ErgonomicControls-Dec05/EchoMountain.exe. Evidence: docs/QA.md and %TEMP%/EchoMountain-Ergonomic-Dec05. Physical keyboard/gamepad feel remains pending; no milestone advanced on virtual-device tests alone.
+
 ## V3 continuation — December 3, 2026
 
 Continue in this repository from **0734794** on **experiment/carve-brake-r3**. Start a dedicated branch such as **v3/asset-and-riding-refresh** from that commit when implementation begins. The experiment is 13 commits ahead of the inspected origin/main at **94b91e6**, with no commits unique to main in that comparison. Open this repository root in **Unity 6000.3.28f1**. The project already includes **URP 17.3.0**, **Input System 1.20.1**, and **Test Framework 1.6.0**. Preserve existing scene and prefab GUIDs.

@@ -23,6 +23,8 @@ namespace EchoMountain.Riding
         public bool IsPractice { get; private set; }
         [SerializeField] private FreeRoamMap freeRoam;
         [SerializeField] private MeshCollider courseSnow;
+        [SerializeField, Range(0.5f, 2f)] private float rideSpeedMultiplier = 1.15f;
+        [SerializeField, Range(0.5f, 2f)] private float jumpStrengthMultiplier = 1.6f;
         public bool IsFreeRoam => freeRoam;
         public int DropInCount => IsFreeRoam ? freeRoam.DropInCount : 0;
         public int SelectedDropIn => dropIn;
@@ -60,6 +62,8 @@ namespace EchoMountain.Riding
         private void Awake()
         {
             rider = GetComponent<LabRider>();
+            rider.SpeedMultiplier = rideSpeedMultiplier;
+            rider.PopMultiplier = jumpStrengthMultiplier;
             body = GetComponent<Rigidbody>();
             hud = GetComponent<LabHud>();
             advance = Button("Start or retry", "<Keyboard>/enter", "<Gamepad>/buttonSouth");

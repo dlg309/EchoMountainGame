@@ -2,6 +2,8 @@
 
 The V3 Windows player drops you directly into **Sunset Basin Free Roam**. Open `Assets/EchoMountain/Scenes/SunsetBasin.unity` for editor play, or choose **Echo Mountain → Build Windows with Free Roam** to build the standalone player.
 
+The current riding preset uses a 1.15× speed multiplier and a 1.6× pop preset (6.72 m/s upward impulse). Trick landings gain bounded recovery tolerance as measured flips/spins accumulate, reaching the maximum at two total revolutions. Marginal landings recover for reduced points; inverted boards and extreme impacts still bail. The taller-jump rules use a separate r7 record book; earlier records remain intact and sound/line preferences carry forward.
+
 ## Optional private account prototype (historical Review 2 player)
 
 The existing offline game and local records remain available. To use private account history on this PC, run the local ASP.NET Core service with .NET 10:
@@ -24,7 +26,7 @@ Glacier Pass is an 860 m snowboarding course for Windows. Ride the smooth **Pine
 
 The **High Traverse** has open snow and rolling jumps. **West Ridge** has longer approaches and steeper landings. **Switchyard** has a wide box, two narrower rails, and side jumps. All three drop-ins lead into the same mountain. Pause with **Esc** or gamepad **Start** and pick a drop-in with **1–3** or the on-screen buttons. Press **R** or gamepad **B** during a ride to reset to your current drop-in. Crashes also return you to that drop-in. Banked points stay with you until you quit. The pause panel includes **Quit to Desktop**. Choose **Character gallery** to browse 45 Ultimate Character Pack riders across six pages. Click a portrait to select its original outfit and colors, or change board graphics, **Toon shading** and the **Cinemachine camera** beside the gallery. Choices save locally. See [the character guide](docs/CHARACTER_GALLERY.md). Both camera options use the closer 2.6 m follow distance and 1.7 m height.
 
-At a rail, follow the teal markers, pop onto the solid top, and land with the board in line with the rail. Ride off the end or pop out. Grind points bank after the snow landing. The sandbox has no race clock or finish line.
+At a rail, follow the teal markers, pop onto the solid top, and land with the board in line with the rail. Take off earlier for short boxes/rails with the taller pop. Ride off the end or pop out. Grind points bank after the snow landing. The sandbox has no race clock or finish line.
 
 ### Play mode checks
 
@@ -39,17 +41,19 @@ Run `Builds/EchoMountain-Customization/EchoMountain.exe` from its full build fol
 
 Select **Customize rider and board** on the Glacier Pass menu to choose jacket, pants, helmet, and goggle colors. Topside and underside snowboard graphics can be selected separately; bindings match the topside. The color and graphic swatches update as you choose. Select **Done** before riding. Your look is saved on this PC and appears in Pine, Summit, Jump Practice, and Free Roam.
 
+The table below describes current source bindings; historical builds keep their original controls. The riding bindings also apply in Sunset Basin.
+
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Choose a line | Left/Right | D-pad Left/Right |
 | Drop in or retry | Enter | South button |
 | Start jump practice | P | North button |
 | Steer | A/D or Left/Right | Left stick |
-| Brake | S or Down | Left trigger |
+| Brake (grounded) | S or Down | Left trigger |
 | Pop | Space | South button |
-| Spin in the air | Z/C | Right stick Left/Right |
-| Frontflip / Backflip | W / X | Right stick Up / Down |
-| Hold Indy / Melon | Q/E | Right/Left bumper |
+| Spin in the air | Q / E | Right stick Left/Right |
+| Frontflip / Backflip (airborne) | W / S | Right stick Up / Down |
+| Hold Indy / Melon (airborne) | J / L | Right/Left bumper |
 | Reset | R | East button |
 | Pause or resume | Escape | Start |
 
@@ -65,7 +69,7 @@ A completed 180 earns 180 base points and a 360 earns 360. Continuously holding 
 
 A clean landing banks the points. A recovered landing earns half and ends the chain. A bail earns zero. Different clean tricks within eight seconds build a multiplier from ×1 to ×1.75. Consecutive repeats earn 60% of their usual value and restart the chain. For example, a clean 180 Indy starts at 260 points, followed by a clean 360 Melon for 562 points at ×1.25.
 
-Press a flip direction with the pop or early in the air. A completed frontflip or backflip adds 300 base points on a valid landing. The board can complete one flip per jump. The steeper Glacier Pass opening starts a new Pine and Summit record book. Sound and line preferences carry over, along with Jump Practice results from the previous r5 book.
+Press a flip direction with the pop or in the air. Hold it to chain multiple flips during long airtime; spins and grabs can be held alongside flips. Each completed frontflip or backflip adds 300 base points on a valid landing. S brakes only while grounded and pitches backward only while airborne. The steeper Glacier Pass opening starts a new Pine and Summit record book. Sound and line preferences carry over, along with Jump Practice results from the previous r5 book.
 
 ## Edit, build, and test
 

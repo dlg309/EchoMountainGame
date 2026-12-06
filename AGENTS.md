@@ -71,11 +71,29 @@ Downloaded status comes from the user. Local download paths, imports, and workin
 
 ## Open decisions
 
-- Spin controls are provisional. The current working design is an ordinary jump plus player-requested spins in 180-degree increments. Confirm whether the user wants every jump to rotate, and whether additional spins use held input or repeated presses, before finalizing the bindings.
+- The December 5 ergonomic controls request specifies held air rotation: W/S for front/back pitch, Q/E for yaw, J/L for Indy/Melon, and S for grounded braking. Preserve continuous multi-rotation combinations and explicit pop; do not reintroduce a single-trick lockout.
 - Reproduce the baseline on Unity 6000.3.28f1. Check any required same-stream patch separately from gameplay or art changes.
 - Confirm the current IS218 requirements, the location of any account workflow, and which modes, ghost, and replay features belong in the first complete release.
 
 ## Session record
+
+### 2026-12-05 - Higher jump for 25 km/h flips
+
+- Changed: tunable 1.6x gameplay pop (6.72 m/s), shared snow/rail impulse, bounded clean-impact budget for the stronger jump, r7 record isolation/preferences. Prior speed, forgiving bails, controls/theme and scene GUIDs retained.
+- Checked: final full graphical 124/124, zero failed/skipped. At 25 HUD km/h, actual front/back flips rose ~2.18 m, air 1.333 s, pitch +/-364.7 degrees, Clean/300 each; both also passed at 35. Short-box test now takes off earlier for the higher arc. Windows build exit 0; exact-player menu/Ride/Pause and retained HUD inspected. Evidence: %TEMP%/EchoMountain-HigherPop-Dec05 and docs/QA.md.
+- Next: physical feel review in C:/EchoMountainBuilds/V3-HigherPop-Dec05/EchoMountain.exe, left paused (PID 4432). LabRider.cs open in VS Code. Existing builds/records retained; branch v3/asset-and-riding-refresh, base 6a0451a plus uncommitted work.
+
+### 2026-12-05 - Faster riding and more forgiving trick landings
+
+- Changed: 1.15x actual riding preset (ground drive/resistance and reciprocal drag), bounded rotation-based recovery tolerance in landing rules and tilted-collision gate, separate r6 records with preference carryover. Prior ergonomic controls/theme and existing working changes preserved.
+- Checked: full graphical 119/119, zero failed/skipped. Matched slope measured 8.679 -> 9.981 m/s (1.1500x), braking retained; seeded tilted double-flip touchdown recovers/banks once, severe crashes still bail. Windows build exit 0; exact-player menu/Ride/Pause and HUD inspected. Evidence: %TEMP%/EchoMountain-Speed-Landings-Dec05 and docs/QA.md.
+- Next: physical feel review in C:/EchoMountainBuilds/V3-Faster-Forgiving-Dec05/EchoMountain.exe, left paused (PID 28128). Source landing rules open in existing VS Code; older builds/records preserved. Branch v3/asset-and-riding-refresh, base 6a0451a; changes uncommitted.
+
+### 2026-12-05 - Ergonomic ride and air controls
+
+- Changed: shared W/S pitch, Q/E yaw and J/L grabs; physics-tick ground/air routing for S; HUD prompts in ride order from the control layer. Existing gamepad layout, multi-rotation mechanics, scene GUIDs and alpine theme retained.
+- Checked: graphical focused 54/54 and full PlayMode 108/108 passed; Windows build exited 0. Exact-player eight-row HUD and mouse Ride/Pause inspected. Evidence: %TEMP%/EchoMountain-Ergonomic-Dec05.
+- Next: physical keyboard/gamepad feel review. New player C:/EchoMountainBuilds/V3-ErgonomicControls-Dec05/EchoMountain.exe left paused (PID 1348); previous player preserved. Input script open in VS Code. Branch v3/asset-and-riding-refresh, base 6a0451a; changes uncommitted.
 
 ### 2026-12-05 - Corner gauge, fullscreen scaling and bottom margins
 

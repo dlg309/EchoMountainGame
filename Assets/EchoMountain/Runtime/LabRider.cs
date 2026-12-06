@@ -13,9 +13,23 @@ namespace EchoMountain.Riding
         [SerializeField] private float braking = 5f;
         [SerializeField] private float rollingResistance = 0.22f;
         [SerializeField] private float quadraticDrag;
+        [SerializeField, Range(0f, 1f)] private float trickLandingForgiveness = 1f;
+        private float speedMultiplier = 1f;
+        public float SpeedMultiplier
+        {
+            get => speedMultiplier;
+            set => speedMultiplier = float.IsNaN(value) || float.IsInfinity(value) ? 1f : Mathf.Clamp(value, 0.5f, 2f);
+        }
         [SerializeField] private float turnAcceleration = 2.8f;
         [SerializeField, Min(0f)] private float carveAssistAcceleration = 2f;
         [SerializeField] private float popVelocity = 4.2f;
+        private float popMultiplier = 1f;
+        public float PopMultiplier
+        {
+            get => popMultiplier;
+            set => popMultiplier = float.IsNaN(value) || float.IsInfinity(value) ? 1f : Mathf.Clamp(value, 0.5f, 2f);
+        }
+        private float PopImpulse => popVelocity * PopMultiplier;
         [SerializeField] private float jumpBufferSeconds = 0.15f;
         [SerializeField] private float contactGraceSeconds = 0.07f;
         [SerializeField] private float resetBelow = -20f;
@@ -39,6 +53,9 @@ namespace EchoMountain.Riding
         private Quaternion lastFlipRotation;
         private BoardGrab grabInput;
         public BoardGrab ActiveGrab => tricks?.CurrentGrab ?? BoardGrab.None;
+        private float LandingForgiveness => tricks?.IsAirborne == true
+            ? trickLandingForgiveness * Mathf.Clamp01((Mathf.Abs(tricks.FlipRotation) + Mathf.Abs(tricks.Rotation)) / 720f)
+            : 0f;
         internal void EnableTricks(TrickScore score) => tricks = score;
         private CapsuleCollider crashCollider;
         internal void EnableFreeRoam(FreeRoamMap map)
@@ -167,17 +184,20 @@ namespace EchoMountain.Riding
                 return;
             }
 
-            steer = controls.Steer;
-            brake = controls.Brake;
-            if (tricks != null)
-            {
-                spinInput = controls.Spin;
-                flipInput = controls.Flip;
-                if (Mathf.Abs(flipInput) < 0.3f) flipHeldSinceTakeoff = false;
-                grabInput = controls.Grab;
-            }
+            ReadRideInputs();
             if (controls.Pop.WasPressedThisFrame()) RequestJump();
             if (controls.Reset.WasPressedThisFrame() || body.position.y < resetBelow) ResetRider();
+        }
+
+        private void ReadRideInputs()
+        {
+            var input = controls.Read(contact, tricks != null && !IsGrinding && !IsRecovering);
+            steer = input.Steer;
+            brake = input.Brake;
+            spinInput = input.Spin;
+            flipInput = input.Flip;
+            grabInput = input.Grab;
+            if (Mathf.Abs(flipInput) < 0.3f) flipHeldSinceTakeoff = false;
         }
 
         private void FixedUpdate()
@@ -202,7 +222,7 @@ namespace EchoMountain.Riding
                 return;
             }
             if (railRide != null && railRide.Step(!contact && airborneTime >= 0.07f,
-                bufferedJump > 0f, popVelocity, tricks))
+                bufferedJump > 0f, PopImpulse, tricks))
             {
                 contact = wasContact = false;
                 bufferedJump = 0f;
@@ -215,12 +235,13 @@ namespace EchoMountain.Riding
                 carveAssistRemaining = 0f;
                 lastAirVelocity = body.linearVelocity;
                 lastAirSpin = body.angularVelocity;
+                ReadRideInputs();
                 return;
             }
             if (quadraticDrag > 0f)
             {
                 Vector3 velocity = body.linearVelocity;
-                body.AddForce(-velocity * (quadraticDrag * velocity.magnitude), ForceMode.Acceleration);
+                body.AddForce(-velocity * (quadraticDrag / SpeedMultiplier * velocity.magnitude), ForceMode.Acceleration);
             }
             bufferedJump = Mathf.Max(0f, bufferedJump - Time.fixedDeltaTime);
             wasContact = contact;
@@ -265,6 +286,9 @@ namespace EchoMountain.Riding
                 contact = true;
                 lastContact = Time.fixedTime;
             }
+            // Resolve held controls against this physics tick's support, including landings.
+            // Discrete pop/reset/pause events remain captured in Update.
+            ReadRideInputs();
             if (contact && !wasContact && landingArmed && airborneTime >= 0.12f && parkHits < hits)
             {
                 Vector3 travel = Vector3.ProjectOnPlane(lastAirVelocity, normal);
@@ -272,9 +296,10 @@ namespace EchoMountain.Riding
                 float alignment = travel.sqrMagnitude > 0.0001f ? Vector3.Dot(travel.normalized, boardForward) : 1f;
                 float upright = Vector3.Dot(body.rotation * Vector3.up, normal);
                 float impact = Mathf.Max(0f, -Vector3.Dot(lastAirVelocity, normal));
-                LandingOutcome outcome = LabLandingRules.Evaluate(upright, alignment, travel.magnitude,
-                    impact, lastAirSpin.magnitude, hits);
                 if (flipDirection != 0f) TrackFlip();
+                LandingOutcome outcome = LabLandingRules.Evaluate(upright, alignment, travel.magnitude,
+                    impact, lastAirSpin.magnitude, hits, LandingForgiveness,
+                    Mathf.Clamp(PopImpulse * 1.05f, 5.5f, 7.5f));
                 FinishLanding(outcome);
             }
             if (contact)
@@ -333,6 +358,9 @@ namespace EchoMountain.Riding
             {
                 SurfaceResponse surface = surfaceMap ? surfaceMap.Sample(body.position) : SurfaceRules.Response(SnowSurface.Packed);
                 ActiveSurface = surface.Kind;
+                // Scale the downhill drive and resistance together; reciprocal drag gives
+                // 15% faster coasting on the same slope without multiplying velocity each tick.
+                body.AddForce(Vector3.ProjectOnPlane(Physics.gravity, normal) * (SpeedMultiplier - 1f), ForceMode.Acceleration);
                 Vector3 forward = Vector3.ProjectOnPlane(body.rotation * Vector3.forward, normal).normalized;
                 Vector3 side = Vector3.Cross(normal, forward).normalized;
                 float forwardSpeed = Vector3.Dot(body.linearVelocity, forward);
@@ -350,7 +378,7 @@ namespace EchoMountain.Riding
                 Vector3 gripDirection = Vector3.Lerp(side, Vector3.ProjectOnPlane(side, travel).normalized, carve);
                 body.AddForce(gripDirection * desiredGrip, ForceMode.Acceleration);
                 float resistance = Mathf.Min(Mathf.Abs(forwardSpeed) / Time.fixedDeltaTime,
-                    rollingResistance * surface.Roll + brake * braking * surface.Brake);
+                    (rollingResistance * surface.Roll + brake * braking * surface.Brake) * SpeedMultiplier);
                 body.AddForce(-forward * Mathf.Sign(forwardSpeed) * resistance, ForceMode.Acceleration);
                 // Unload the old edge quickly before building pressure on the opposite edge.
                 bool changingEdges = smoothedSteer * steer < 0f;
@@ -364,7 +392,7 @@ namespace EchoMountain.Riding
                 if (carveAssistRemaining > 0f)
                 {
                     carveAssistRemaining = Mathf.Max(0f, carveAssistRemaining - Time.fixedDeltaTime);
-                    float assist = carveAssistAcceleration * (1f - Mathf.InverseLerp(3.5f, 5.5f, speed));
+                    float assist = carveAssistAcceleration * SpeedMultiplier * (1f - Mathf.InverseLerp(3.5f, 5.5f, speed));
                     body.AddForce(travel.normalized * assist, ForceMode.Acceleration);
                 }
                 float steerGoal = changingEdges ? 0f : steer;
@@ -388,10 +416,11 @@ namespace EchoMountain.Riding
             }
             if (bufferedJump > 0f && Time.fixedTime - lastContact <= contactGraceSeconds)
             {
-                body.AddForce(normal * popVelocity, ForceMode.VelocityChange);
+                body.AddForce(normal * PopImpulse, ForceMode.VelocityChange);
                 bufferedJump = 0f;
                 lastContact = float.NegativeInfinity;
                 contact = false;
+                ReadRideInputs();
             }
         }
 
@@ -408,7 +437,7 @@ namespace EchoMountain.Riding
                 if (supportNormal.y > 0.35f)
                     bestAlignment = Mathf.Max(bestAlignment, Vector3.Dot(body.rotation * Vector3.up, supportNormal));
             }
-            if (!float.IsNegativeInfinity(bestAlignment) && bestAlignment < 0.6f)
+            if (!float.IsNegativeInfinity(bestAlignment) && bestAlignment < LabLandingRules.RecoveryUpright(LandingForgiveness))
                 FinishLanding(LandingOutcome.Bail);
         }
 

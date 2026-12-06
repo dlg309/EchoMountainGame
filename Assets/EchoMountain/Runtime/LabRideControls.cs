@@ -5,6 +5,26 @@ namespace EchoMountain.Riding
 {
     internal sealed class LabRideControls
     {
+        public const string SteerKeys = "A / D";
+        public const string BrakeKeys = "S";
+        public const string PopKeys = "SPACE";
+        public const string FlipKeys = "W / S";
+        public const string SpinKeys = "Q / E";
+        public const string GrabKeys = "J / L";
+        public const string ResetKeys = "R";
+        public const string PauseKeys = "ESC";
+
+        public readonly struct RideInput
+        {
+            public readonly float Steer, Brake, Spin, Flip;
+            public readonly BoardGrab Grab;
+
+            public RideInput(float steer, float brake, float spin, float flip, BoardGrab grab)
+            {
+                Steer = steer; Brake = brake; Spin = spin; Flip = flip; Grab = grab;
+            }
+        }
+
         private readonly InputActionMap actions = new("Lab riding");
         private readonly InputAction keyboardSteer;
         private readonly InputAction stick;
@@ -36,15 +56,15 @@ namespace EchoMountain.Riding
             Pause = AddButton("Pause", "<Keyboard>/escape", "<Gamepad>/start");
             spinKeys = actions.AddAction("Air spin keys", InputActionType.Value);
             spinKeys.AddCompositeBinding("1DAxis")
-                .With("Negative", "<Keyboard>/z")
-                .With("Positive", "<Keyboard>/c");
+                .With("Negative", "<Keyboard>/q")
+                .With("Positive", "<Keyboard>/e");
             spinStick = actions.AddAction("Air spin stick", InputActionType.Value, "<Gamepad>/rightStick");
             flipKeys = actions.AddAction("Air flip keys", InputActionType.Value);
             flipKeys.AddCompositeBinding("1DAxis")
                 .With("Positive", "<Keyboard>/w")
-                .With("Negative", "<Keyboard>/x");
-            indy = AddButton("Indy", "<Keyboard>/q", "<Gamepad>/rightShoulder");
-            melon = AddButton("Melon", "<Keyboard>/e", "<Gamepad>/leftShoulder");
+                .With("Negative", "<Keyboard>/s");
+            indy = AddButton("Indy", "<Keyboard>/j", "<Gamepad>/rightShoulder");
+            melon = AddButton("Melon", "<Keyboard>/l", "<Gamepad>/leftShoulder");
             actions.actionTriggered += RememberDevice;
         }
 
@@ -55,13 +75,19 @@ namespace EchoMountain.Riding
             else if (context.control.device is Keyboard) LastGamepad = null;
         }
 
-        public float Steer => Mathf.Clamp(keyboardSteer.ReadValue<float>() + stick.ReadValue<Vector2>().x, -1f, 1f);
-        public float Brake => brake.ReadValue<float>();
-        private Vector2 AirStick => spinStick.ReadValue<Vector2>();
-        public float Spin => Mathf.Clamp(spinKeys.ReadValue<float>() + AirStick.x, -1f, 1f);
-        public float Flip => Mathf.Clamp(flipKeys.ReadValue<float>() + AirStick.y, -1f, 1f);
-        public BoardGrab Grab => indy.IsPressed() == melon.IsPressed() ? BoardGrab.None :
-            indy.IsPressed() ? BoardGrab.Indy : BoardGrab.Melon;
+        public RideInput Read(bool isGrounded, bool tricksEnabled)
+        {
+            bool airTricks = !isGrounded && tricksEnabled;
+            Vector2 airStick = airTricks ? spinStick.ReadValue<Vector2>() : Vector2.zero;
+            BoardGrab grab = !airTricks || indy.IsPressed() == melon.IsPressed() ? BoardGrab.None :
+                indy.IsPressed() ? BoardGrab.Indy : BoardGrab.Melon;
+            return new RideInput(
+                Mathf.Clamp(keyboardSteer.ReadValue<float>() + stick.ReadValue<Vector2>().x, -1f, 1f),
+                isGrounded ? brake.ReadValue<float>() : 0f,
+                airTricks ? Mathf.Clamp(spinKeys.ReadValue<float>() + airStick.x, -1f, 1f) : 0f,
+                airTricks ? Mathf.Clamp(flipKeys.ReadValue<float>() + airStick.y, -1f, 1f) : 0f,
+                grab);
+        }
         public void Enable() => actions.Enable();
         public void Disable() => actions.Disable();
         public void Dispose()

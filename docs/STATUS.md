@@ -1,5 +1,26 @@
 # Status
 
+### 2026-12-05 - Higher pop for flips at 25 HUD km/h
+
+- Changed: gameplay jump multiplier 1.6x, making the existing 4.2 m/s pop 6.72 m/s. Ground and rail pops share the impulse; diagnostic base tuning, gravity, steering, rotation rates and 1.15x speed preset retained. Clean impact allowance follows the stronger pop, clamped to 5.5-7.5 m/s; tilt/alignment and bail/recovery rules remain required.
+- Tests: added actual front/back flips on flat snow at 25 and 35 displayed km/h using the Free Roam rider/crash support, plus pop-impact budget checks. Late-flip fixture moved later to match longer airtime. r7 preserves previous records/preferences.
+- Checked: initial full suite 123/124 passed; 25/35 HUD km/h front/back flips all Clean/300. At 25, rise ~2.18 m, air 1.333 s, pitch +/-364.7 degrees. One short-rail approach used the old takeoff point and overshot; its fixture now takes off 15 m before the box.
+- Final checks: graphical full suite 124/124 passed, zero failed/skipped, including earlier short-box takeoff. Windows build exited 0; exact player menu/Ride/Pause/HUD inspected, no startup Exception/Error/Crash matches. Evidence: %TEMP%/EchoMountain-HigherPop-Dec05 (final.xml/log, build.log, player.log).
+- Next: physical feel review in C:/EchoMountainBuilds/V3-HigherPop-Dec05/EchoMountain.exe, left paused (PID 4432). LabRider.cs open in VS Code. Runtime unchanged after successful target-speed measurements; earlier source work/builds/records preserved and uncommitted.
+
+### 2026-12-05 - Faster riding and more forgiving trick landings
+
+- Changed: 1.15x gameplay speed preset through slope drive/resistance and reciprocal drag; pop, gravity in flight, spin rates and HUD conversion retained. Trick recovery expands with measured rotation, bounded at two revolutions, in both support evaluation and the tilted-collision gate. Severe crashes still bail and marginal trick landings use Recover scoring.
+- Records: r6 uses a fresh book; older files remain intact, with sound/line preferences carried over. Prior ergonomic bindings and all existing working changes preserved.
+- Checked: full graphical PlayMode 119/119 passed, zero failed/skipped. Matched slope measured +15.0% actual speed and both boards stopped under brake. Seeded 60-degree double-flip touchdown recovers/banks once; inverted/sideways/extreme impact cases still bail. Windows build exited 0 and exact-player menu/Ride/Pause/HUD inspected; no startup Exception/Error/Crash matches. Evidence: %TEMP%/EchoMountain-Speed-Landings-Dec05.
+- Next: physical feel review in C:/EchoMountainBuilds/V3-Faster-Forgiving-Dec05/EchoMountain.exe, left paused (PID 28128). LabLandingRules.cs open in existing VS Code. No commit made; branch/base unchanged.
+
+### 2026-12-05 - Ergonomic ride and air controls
+
+- Changed: centralized state-resolved W/S flips, Q/E spins, J/L grabs and grounded-only S braking; HUD labels share the control layer and retain the navy/cyan keycap theme. Held rotation/grab combinations and existing controller bindings remain supported.
+- Checked: source whitespace check, graphical focused PlayMode 54/54 and full regression 108/108 passed with zero failed/skipped. Windows build exited 0: C:/EchoMountainBuilds/V3-ErgonomicControls-Dec05/EchoMountain.exe. Exact-player HUD shows all eight labels, including ground brake, in the retained theme; mouse Ride/Pause checked. Evidence: %TEMP%/EchoMountain-Ergonomic-Dec05.
+- Next: physical keyboard/gamepad feel review. New player left paused (PID 1348); previous player/build folders retained. LabRideControls.cs open in the existing VS Code window. Branch v3/asset-and-riding-refresh, base 6a0451a; changes uncommitted.
+
 ### 2026-12-05 - Corner speedometer and fullscreen HUD scaling
 
 - Changed: cached antialiased quarter-circle slate gauge, quarter-sweep tick scale, cyan SPEED label, local-transform amber needle and lower-corner digital readout. Preserved half-speed display conversion. Removed extra objective heading/recovery text so the card contains only drop-in name and focus; score/buttons and keycap controls retained.
