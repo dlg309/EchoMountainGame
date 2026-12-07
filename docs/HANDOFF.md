@@ -360,3 +360,16 @@ Use `Builds/GlacierPass-Tricks/EchoMountain.exe` for the latest build. Review `t
 ### Latest camera preview � 2026-12-03
 
 Source `3fdd2ba`: both cameras now follow at 2.6 m back / 1.7 m high, with a lower aim target to keep the board visible. The user requested roughly twice the rider screen height. New player: `C:/EchoMountainBuilds/V3-Dec7-CloseCamera-r2/EchoMountain.exe`. Build succeeded; 70/70 distance regression tests and the final rendered framing check passed. User camera review and three physical keyboard runs remain pending. Earlier 5.2 m notes describe the previous candidate.
+
+### 2026-12-07 - Presentation build with replay menu update
+
+- Changed: built the current working tree on v3/asset-and-riding-refresh at a004bb6 plus the scoped LabHud.cs and MountainRun.cs replay UI changes. Main-menu replay/hint removed; pause Replay Last Run calls existing StartReplay; drop-in buttons preserved.
+- Checked: Unity 6000.3.28f1 Windows x64 build exited 0 using -batchmode -quit -buildTarget StandaloneWindows64 -executeMethod EchoMountain.EditorTools.LabBuild.BuildWindowsFreeRoam -echoBuildOutput <repo>/Builds/ReplayUI-2026-12-07/EchoMountain.exe. Logs: Logs/ReplayUI-2026-12-07/build.log and player.log. Cold launch produced a responsive Echo Mountain window, initialized graphics/physics/input, and no Error/Exception/Crash matches in the inspected startup log. Runtime Assembly-CSharp.dll SHA-256: 888180EF6C4F0E3082A87CCE21E821F158D2AF89297581FE8D7385C89E171D87. Scoped git diff --check passed. No new gameplay tests or visual inspection performed.
+- Presentation player: C:/Users/diego/OneDrive/Documents/EchoMountainGame/Builds/ReplayUI-2026-12-07/EchoMountain.exe. Keep its complete folder together. Prior builds preserved; no commit made. Player left running (PID 8768).
+- Next: hands-on menu, ride, pause, last-run replay and drop-in check before presenting. User designated this as the final presentation version; no further gameplay changes made.
+
+### 2026-12-07 - Presentation r2 menu spacing
+
+- Changed: moved main-menu Settings and Quit up one 56-unit row in MountainRun.cs to close the removed replay button's gap. Other layout and behavior preserved.
+- Checked: Unity 6000.3.28f1 BuildWindowsFreeRoam Windows x64 build exited 0; exact r2 player launched and menu visually inspected with all four buttons in a compact, consistently spaced stack. Startup log initialized input/physics/graphics. Build/player logs: Logs/ReplayUI-2026-12-07/spacing-build.log and spacing-player.log. No gameplay regression run for this two-coordinate layout change.
+- Presentation output: C:/Users/diego/OneDrive/Documents/EchoMountainGame/Builds/Presentation-2026-12-07-r2/EchoMountain.exe. This supersedes ReplayUI-2026-12-07 for presenting; older builds preserved. New player left open (PID 26484). Next: user presentation review.

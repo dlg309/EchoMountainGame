@@ -175,8 +175,8 @@ namespace EchoMountain.Riding
             GUI.Label(new Rect(x + 20f, y + 12f, 400f, 28f), GameSettings.T("ECHO MOUNTAIN / PAUSED", "ECHO MOUNTAIN / PAUSA"), title);
             GUI.Label(new Rect(x + 20f, y + 43f, 400f, 40f), string.IsNullOrEmpty(pauseReason) ? "M: set marker / T: retry / Delete: clear" : pauseReason, small);
             if (GUI.Button(new Rect(x + 20f, y + 86f, 400f, 36f), GameSettings.T("Resume", "Continuar"), selectedButton)) SetPaused(false);
-            if (GUI.Button(new Rect(x + 20f, y + 130f, 400f, 36f), GameSettings.T("Reset to Drop-in", "Reiniciar descenso"), button))
-            { SetPaused(false); if (run) run.RestartRun(); else rider.ResetRider(); }
+            if (GUI.Button(new Rect(x + 20f, y + 130f, 400f, 36f), GameSettings.T("Replay Last Run", "Repetir último descenso"), button))
+            { if (run) run.StartReplay(); }
             if (run && GUI.Button(new Rect(x + 20f, y + 174f, 400f, 36f), GameSettings.T("Return to Main Menu", "Men? principal"), button)) run.ShowStart();
             if (run && GUI.Button(new Rect(x + 20f, y + 218f, 400f, 36f), GameSettings.T("Settings", "Ajustes"), button)) run.ShowSettings = true;
             if (roam)

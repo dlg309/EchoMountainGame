@@ -606,12 +606,8 @@ namespace EchoMountain.Riding
             if (GUI.Button(new Rect(x, y + 235f, 375f, 48f), GameSettings.T("Ride", "Montar"), primaryButton))
             { bootMenu = false; hud.SetPaused(false); }
             if (GUI.Button(new Rect(x, y + 291f, 375f, 44f), GameSettings.T("Character gallery", "Galer?a de personajes"), button)) hud.ShowCustomization = true;
-            if (GUI.Button(new Rect(x, y + 403f, 375f, 44f), GameSettings.T("Settings", "Ajustes"), button)) ShowSettings = true;
-            if (GUI.Button(new Rect(x, y + 459f, 375f, 44f), GameSettings.T("Quit", "Salir"), button)) Application.Quit();
-            GUI.enabled = recentRuns.ContainsKey(dropIn);
-            if (GUI.Button(new Rect(x, y + 347f, 375f, 44f), "Replay / " + DropInName(dropIn), button)) StartReplay();
-            GUI.enabled = true;
-            if (!recentRuns.ContainsKey(dropIn)) GUI.Label(new Rect(x, y + 509f, 400f, 22f), "Ride and reset to save a recent replay.", menuHint);
+            if (GUI.Button(new Rect(x, y + 347f, 375f, 44f), GameSettings.T("Settings", "Ajustes"), button)) ShowSettings = true;
+            if (GUI.Button(new Rect(x, y + 403f, 375f, 44f), GameSettings.T("Quit", "Salir"), button)) Application.Quit();
             GUI.Label(new Rect(x, height - 40f, 430f, 35f), GameSettings.T("One mountain. Your line.", "Una monta?a. Tu camino."), copy);
         }
 
